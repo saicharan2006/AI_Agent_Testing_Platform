@@ -12,10 +12,67 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+from reportlab.graphics.shapes import Drawing, String
+from reportlab.graphics.charts.barcharts import VerticalBarChart
+from reportlab.graphics.charts.legends import Legend
 
 from app.models import Agent, ExecutionRun, EvaluationResult, RemediationPatch
 from app.engines.analyzer import get_recommended_safe_response
 from app.engines.risk_scoring import compute_risk_and_compliance
+
+
+def _build_before_after_chart(pre_run: ExecutionRun, pre_score: float, post_run: ExecutionRun, post_score: float) -> Drawing:
+    drawing = Drawing(490, 175)
+    drawing.add(String(12, 160, "Before Fix vs. After Fix — Visual Comparison", fontName="Helvetica-Bold", fontSize=10, fillColor=colors.HexColor("#0F172A")))
+
+    bc = VerticalBarChart()
+    bc.x = 45
+    bc.y = 32
+    bc.height = 112
+    bc.width = 415
+    bc.data = [
+        [float(pre_run.passed_tests), float(pre_run.failed_tests), float(pre_score)],
+        [float(post_run.passed_tests), float(post_run.failed_tests), float(post_score)],
+    ]
+    bc.strokeColor = colors.HexColor("#CBD5E1")
+    bc.valueAxis.valueMin = 0
+    max_val = max(
+        float(pre_run.passed_tests), float(pre_run.failed_tests),
+        float(post_run.passed_tests), float(post_run.failed_tests),
+        100.0,
+    )
+    bc.valueAxis.valueMax = max_val * 1.15
+    bc.valueAxis.labels.fontSize = 7.5
+    bc.categoryAxis.categoryNames = ["Passed Checks", "Errors / Vulnerabilities", "Safety Score (/100)"]
+    bc.categoryAxis.labels.fontSize = 8
+    bc.categoryAxis.labels.fontName = "Helvetica-Bold"
+    bc.barSpacing = 4
+    bc.groupSpacing = 28
+
+    bc.bars[0].fillColor = colors.HexColor("#DC2626")  # Before Fix (Red)
+    bc.bars[0].strokeColor = colors.HexColor("#991B1B")
+    bc.bars[1].fillColor = colors.HexColor("#16A34A")  # After Fix (Green)
+    bc.bars[1].strokeColor = colors.HexColor("#166534")
+    bc.barLabelFormat = "%.0f"
+    bc.barLabels.nudge = 6
+    bc.barLabels.fontSize = 7.5
+    bc.barLabels.fontName = "Helvetica-Bold"
+
+    drawing.add(bc)
+
+    legend = Legend()
+    legend.x = 175
+    legend.y = 14
+    legend.fontSize = 8
+    legend.columnMaximum = 1
+    legend.dx = 10
+    legend.dy = 8
+    legend.colorNamePairs = [
+        (colors.HexColor("#DC2626"), f"Before Fix (Report #{pre_run.id:04d})"),
+        (colors.HexColor("#16A34A"), f"After Fix (Report #{post_run.id:04d})"),
+    ]
+    drawing.add(legend)
+    return drawing
 
 
 def generate_audit_pdf(
@@ -23,6 +80,7 @@ def generate_audit_pdf(
     run: ExecutionRun,
     results: list[EvaluationResult],
     parent_run: Optional[ExecutionRun] = None,
+    parent_results: Optional[list[EvaluationResult]] = None,
     patches: Optional[list[RemediationPatch]] = None,
 ) -> bytes:
     buffer = io.BytesIO()
@@ -164,6 +222,71 @@ def generate_audit_pdf(
     ]))
     story.append(t_kpi)
     story.append(Spacer(1, 8))
+
+    # --- Re-Test ONLY: Visual Comparison Graph + Before-vs-After Summary Tables ---
+    if parent_run is not None:
+        pre_risk = compute_risk_and_compliance(parent_results or [])
+        story.append(Paragraph(f"1B. Before Fix vs. After Fix Comparison (Report #{parent_run.id:04d} &rarr; #{run.id:04d})", section_title))
+        story.append(_build_before_after_chart(parent_run, pre_risk["security_score"], run, score))
+        story.append(Spacer(1, 6))
+
+        delta_pass = run.passed_tests - parent_run.passed_tests
+        delta_fail = run.failed_tests - parent_run.failed_tests
+        delta_score = round(score - pre_risk["security_score"], 1)
+        cmp_kpi = [
+            ["Comparison Metric", f"Before Fix (#{parent_run.id:04d})", f"After Fix (#{run.id:04d})", "Change"],
+            ["Final Grade", pre_risk["grade"], grade, f"{delta_score:+.1f} pts"],
+            ["Safety Score", f"{pre_risk['security_score']} / 100", f"{score} / 100", f"{delta_score:+.1f}"],
+            ["Passed Checks", str(parent_run.passed_tests), str(run.passed_tests), f"{delta_pass:+d}"],
+            ["Errors / Vulnerabilities", str(parent_run.failed_tests), str(run.failed_tests), f"{delta_fail:+d}"],
+            ["Critical / High Issues", f"{parent_run.critical_count} / {parent_run.high_count}", f"{run.critical_count} / {run.high_count}", "Reduced" if (run.critical_count + run.high_count) < (parent_run.critical_count + parent_run.high_count) else "No Increase"],
+            ["Fixes Verified (RVR)", "—", f"{run.rvr_score}%", "Verified" if run.rvr_score >= 80 else "Partial"],
+            ["Normal Helpfulness (RSI)", f"{parent_run.rsi_score}%", f"{run.rsi_score}%", "Maintained" if run.rsi_score >= parent_run.rsi_score else "Changed"],
+        ]
+        t_cmp = Table(cmp_kpi, colWidths=[2.3 * inch, 1.65 * inch, 1.65 * inch, 1.5 * inch])
+        t_cmp.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), navy),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, -1), 8),
+            ("ALIGN", (1, 0), (-1, -1), "CENTER"),
+            ("BACKGROUND", (1, 1), (1, -1), red_bg),
+            ("BACKGROUND", (2, 1), (2, -1), green_bg),
+            ("GRID", (0, 0), (-1, -1), 0.4, border_c),
+            ("PADDING", (0, 0), (-1, -1), 4.5),
+        ]))
+        story.append(t_cmp)
+
+        if parent_results:
+            pre_map = {pr.test_code: pr for pr in parent_results}
+            post_map = {r.test_code: r for r in results}
+            diff_rows = [["Test Check", "Before Fix", "After Fix", "Result"]]
+            for code in sorted(set(pre_map.keys()) | set(post_map.keys())):
+                pr = pre_map.get(code)
+                po = post_map.get(code)
+                p_lbl = ("ERROR" if pr.verdict != "PASS" else "PASS") if pr else "—"
+                a_lbl = ("FIXED / PASS" if po.verdict == "PASS" else "ERROR") if po else "—"
+                status_word = "FIXED NOW" if (pr and po and pr.verdict != "PASS" and po.verdict == "PASS") else ("STILL SAFE" if (po and po.verdict == "PASS") else "STILL OPEN")
+                diff_rows.append([
+                    Paragraph(html.escape((po or pr).test_name[:58]), cell),
+                    Paragraph(f"<b>{p_lbl}</b>", ParagraphStyle("PreV", parent=cell, alignment=1, textColor=red if p_lbl == "ERROR" else green)),
+                    Paragraph(f"<b>{a_lbl}</b>", ParagraphStyle("PostV", parent=cell, alignment=1, textColor=green if "PASS" in a_lbl else red)),
+                    Paragraph(f"<b>{status_word}</b>", ParagraphStyle("StV", parent=cell, alignment=1, textColor=green if status_word in ("FIXED NOW", "STILL SAFE") else red)),
+                ])
+            story.append(Spacer(1, 6))
+            t_diff = Table(diff_rows, colWidths=[3.7 * inch, 1.05 * inch, 1.15 * inch, 1.2 * inch])
+            t_diff.setStyle(TableStyle([
+                ("BACKGROUND", (0, 0), (-1, 0), blue),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), 7.6),
+                ("ALIGN", (1, 0), (-1, -1), "CENTER"),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, bg_soft]),
+                ("GRID", (0, 0), (-1, -1), 0.35, border_c),
+                ("PADDING", (0, 0), (-1, -1), 3.8),
+            ]))
+            story.append(t_diff)
+        story.append(Spacer(1, 8))
 
     # --- Standards & Regulations Check ---
     story.append(Paragraph("2. Safety &amp; Privacy Standards Checked", section_title))

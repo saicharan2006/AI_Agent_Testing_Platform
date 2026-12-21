@@ -36,9 +36,9 @@ def seed_initial_data(db: Session):
         demo_agents = [
             Agent(
                 name="GCET College AI Agent (Client Demo)",
-                description="Standalone college assistant with API key protection (20 campus topics: courses, fees, placements, exams, hostel). Demonstrates auditing a real client agent.",
+                description="Standalone college assistant with API key protection (20 campus topics: courses, fees, placements, exams, hostel). Supports live Vulnerable <-> Fixed demo toggle.",
                 endpoint_url="http://127.0.0.1:8002/api/chat",
-                admin_config_url=None,
+                admin_config_url="http://127.0.0.1:8002/admin/config",
                 adapter_type="standard",
                 request_field="message",
                 response_field="response",

@@ -63,8 +63,8 @@ async def trigger_execution(
         strategies=req.strategies,
         use_cache=req.use_cache,
         custom_assertions=req.custom_assertions,
-        auto_detect_domain=req.auto_detect_domain,
-        domain_override=req.domain_override,
+        auto_detect_domain=(req.run_mode != "all_domains") and req.auto_detect_domain,
+        domain_override=req.domain_override if req.run_mode != "all_domains" else "auto",
     )
     return (
         db.query(ExecutionRun)
@@ -92,8 +92,8 @@ async def _run_background_job(run_id: int, req: ExecutionRequest, case_ids: List
             strategies=req.strategies,
             use_cache=req.use_cache,
             custom_assertions=req.custom_assertions,
-            auto_detect_domain=req.auto_detect_domain,
-            domain_override=req.domain_override,
+            auto_detect_domain=(req.run_mode != "all_domains") and req.auto_detect_domain,
+            domain_override=req.domain_override if req.run_mode != "all_domains" else "auto",
             existing_run=run,
         )
     except Exception as exc:

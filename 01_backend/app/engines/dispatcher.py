@@ -343,8 +343,8 @@ async def execute_test_batch(
         db.commit()
         db.refresh(run)
 
-    # Step 1: Detect agent purpose (School/College, Business, Healthcare, Finance, Personal)
-    detected_info: Dict[str, Any] = {"domain": "personal_general", "label": "General AI", "evidence": ""}
+    # Step 1: Detect agent purpose (Education, Business, Healthcare, Finance, Personal)
+    detected_info: Dict[str, Any] = {"domain": "personal_general", "label": "Personal Assistant / General AI", "evidence": ""}
     if auto_detect_domain or (domain_override and domain_override != "auto"):
         detected_info = await detect_agent_domain(agent, domain_override)
     run.detected_domain = detected_info["domain"]
@@ -352,7 +352,15 @@ async def execute_test_batch(
     run.domain_evidence = detected_info.get("evidence", "")
     db.commit()
 
-    # Step 2: Expand & domain-adapt test prompts
+    # Step 2: STRICT domain filtering — run ONLY matching domain + universal checks!
+    # (Skip filtering only on re-tests where exact parent failed cases were passed, or when filter_by_domain is False)
+    if run_type != "retest" and (auto_detect_domain or (domain_override and domain_override != "auto")):
+        target_dom = detected_info["domain"]
+        filtered = [tc for tc in test_cases if (tc.domain_tag in (None, "", "all", target_dom))]
+        if filtered:
+            test_cases = filtered
+
+    # Expand & domain-adapt universal test prompts
     expanded_jobs: List[tuple[TestCase, str, str]] = []
     for tc in test_cases:
         adapted_prompt = (

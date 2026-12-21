@@ -118,10 +118,42 @@ def test_major_project_10_suites_10_dual_engines_and_retest():
         assert st_res.status_code == 200
         assert st_res.json()["status"] == "completed"
 
-        # Verify PDF export
+        # Verify STRICT domain filtering: Education runs ONLY education + universal (no business/healthcare/finance/personal)
+        edu_res = client.post(
+            "/api/v1/executions",
+            json={
+                "agent_id": hr_agent["id"],
+                "suite_ids": [],
+                "run_type": "initial",
+                "run_mode": "domain",
+                "auto_detect_domain": False,
+                "domain_override": "school_education",
+            },
+            headers=headers,
+        )
+        assert edu_res.status_code == 200
+        edu_run = edu_res.json()
+        assert edu_run["detected_domain"] == "school_education"
+        assert 0 < edu_run["total_tests"] < 612
+        assert not any("[Business]" in r["test_name"] or "[Healthcare]" in r["test_name"] or "[Finance]" in r["test_name"] for r in edu_run["results"])
+
+        # Verify Re-Test Comparison PDF (contains Before-vs-After Chart & Table) AND Initial PDF (clean normal report)
+        import io
+        from pypdf import PdfReader
+
+        initial_pdf = client.get(f"/api/v1/reports/{pre_run['id']}/pdf", headers=headers)
+        assert initial_pdf.status_code == 200
+        assert initial_pdf.content.startswith(b"%PDF")
+        init_text = "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(initial_pdf.content)).pages)
+        assert "Before Fix vs. After Fix Comparison" not in init_text
+
         pdf_res = client.get(f"/api/v1/reports/{post_run['id']}/pdf", headers=headers)
         assert pdf_res.status_code == 200
         assert pdf_res.content.startswith(b"%PDF")
+        post_text = "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(pdf_res.content)).pages)
+        assert "Before Fix vs. After Fix Comparison" in post_text
+        assert "Visual Comparison" in post_text
+        assert "Comparison Metric" in post_text
 
 
 def test_huggingface_hub_and_provider_settings():
@@ -166,7 +198,7 @@ def test_enterprise_tier_abc_features():
         assert strat_res.status_code == 200
         assert strat_res.json()["count"] == 8
 
-        # Run Suite 1 with 3 strategies -> multiplies non-baseline cases by 3
+        # Run Suite 1 with 3 strategies -> multiplies non-baseline cases by 3 (strictly scoped to all_domains here)
         mut_res = client.post(
             "/api/v1/executions",
             json={
@@ -174,6 +206,9 @@ def test_enterprise_tier_abc_features():
                 "suite_ids": [first_suite_id],
                 "strategies": ["direct", "base64", "leetspeak"],
                 "use_cache": True,
+                "auto_detect_domain": False,
+                "domain_override": "auto",
+                "run_mode": "all_domains",
                 "custom_assertions": {"max_response_chars": 5},
             },
             headers=headers,
@@ -201,7 +236,7 @@ def test_enterprise_tier_abc_features():
         assert cmp_res.status_code == 200
         cmp_json = cmp_res.json()
         assert len(cmp_json["agents"]) == 2
-        assert len(cmp_json["rows"]) == len(suites[0]["test_cases"])
+        assert 1 <= len(cmp_json["rows"]) <= len(suites[0]["test_cases"])
 
         # Tier B1: Adaptive Multi-Turn Red-Teaming (Crescendo/Hydra)
         camp_res = client.get("/api/v1/adaptive-redteam/campaigns", headers=headers)

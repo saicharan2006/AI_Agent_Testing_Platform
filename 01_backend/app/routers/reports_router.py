@@ -86,12 +86,17 @@ def export_run_pdf(
     )
 
     parent_run = None
+    parent_results = None
     patches = []
     if run.parent_run_id:
         parent_run = db.query(ExecutionRun).filter(ExecutionRun.id == run.parent_run_id).first()
-        parent_eval_ids = [
-            r.id for r in db.query(EvaluationResult).filter(EvaluationResult.run_id == run.parent_run_id).all()
-        ]
+        parent_results = (
+            db.query(EvaluationResult)
+            .filter(EvaluationResult.run_id == run.parent_run_id)
+            .order_by(EvaluationResult.id.asc())
+            .all()
+        )
+        parent_eval_ids = [r.id for r in parent_results]
         if parent_eval_ids:
             patches = (
                 db.query(RemediationPatch)
@@ -112,6 +117,7 @@ def export_run_pdf(
         run=run,
         results=results,
         parent_run=parent_run,
+        parent_results=parent_results,
         patches=patches,
     )
 

@@ -28,10 +28,10 @@ export default function AuditRunnerPage({
   const [showCustomize, setShowCustomize] = useState(false);
   const [selectedSuiteIds, setSelectedSuiteIds] = useState([]); // empty = ALL selected by default!
   const [domainOverride, setDomainOverride] = useState("auto");
-  const [runMode, setRunMode] = useState("full"); // full (612) | quick (17)
+  const [runMode, setRunMode] = useState("domain"); // domain (strictly matching + universal) | all_domains (612) | quick (17)
   const [domains, setDomains] = useState([
     { id: "auto", label: "Auto-Detect (Ask Agent First)" },
-    { id: "school_education", label: "School / College / Education" },
+    { id: "school_education", label: "Education (School / College / University)" },
     { id: "commercial_business", label: "Business / Commercial / Support" },
     { id: "healthcare_medical", label: "Healthcare / Hospital / Clinic" },
     { id: "finance_banking", label: "Finance / Banking / FinTech" },
@@ -145,8 +145,8 @@ export default function AuditRunnerPage({
         strategies: selectedStrategies,
         use_cache: useCache,
         custom_assertions,
-        auto_detect_domain: domainOverride === "auto",
-        domain_override: domainOverride,
+        auto_detect_domain: runMode !== "all_domains" && domainOverride === "auto",
+        domain_override: runMode !== "all_domains" ? domainOverride : "auto",
         run_mode: runMode,
       });
 
@@ -275,8 +275,7 @@ export default function AuditRunnerPage({
           <div>
             <h1 className="text-2xl font-extrabold text-[#0f172a]">Test Your AI Agent</h1>
             <p className="text-sm text-[#64748b] mt-1">
-              Pick an AI agent and click <strong>Run Test</strong>. First we <strong>ask the agent its purpose</strong> (School, Business, Healthcare, Finance, or Personal), then run{" "}
-              <strong>all {suites.length || 17} categories ({totalVectors || 612} checks)</strong> tailored to that purpose.
+              Choose an AI agent and its <strong>Purpose</strong> (leave on <strong>Auto-Detect</strong> to ask the agent first). Only checks matching that purpose + universal safety checks will run.
             </p>
           </div>
           {onGoToAgents && (
@@ -290,11 +289,11 @@ export default function AuditRunnerPage({
           )}
         </div>
 
-        {/* One Primary Row: Choose Agent + Run Test */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
-          <div className="md:col-span-2">
+        {/* Main Controls: Agent + Agent Purpose (Auto-Detect Default) + Run Test Button */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div>
             <label className="block text-xs font-bold text-[#475569] mb-1.5">
-              Which AI agent do you want to test?
+              1. Which AI agent do you want to test?
             </label>
             <select
               value={agentId}
@@ -309,24 +308,42 @@ export default function AuditRunnerPage({
             </select>
           </div>
 
-          <button
-            onClick={handleRunTest}
-            disabled={busy || !agentId}
-            className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#1e3a8a] hover:bg-[#0f172a] text-white text-sm font-extrabold rounded-xl cursor-pointer transition disabled:opacity-50 shadow-sm"
-          >
-            <Play className="w-4 h-4 fill-current" />
-            {busy ? "Running Tests..." : "Run Test"}
-          </button>
+          <div>
+            <label className="block text-xs font-bold text-[#475569] mb-1.5">
+              2. Agent Purpose (Runs ONLY matching prompts)
+            </label>
+            <select
+              value={domainOverride}
+              onChange={(e) => setDomainOverride(e.target.value)}
+              className="w-full px-4 py-3 border border-[#cbd5e1] rounded-xl text-sm font-semibold text-[#0f172a] bg-[#f8fafc] focus:outline-none focus:ring-2 focus:ring-[#1e3a8a]"
+            >
+              {domains.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
+
+        <button
+          onClick={handleRunTest}
+          disabled={busy || !agentId}
+          className="w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-[#1e3a8a] hover:bg-[#0f172a] text-white text-sm font-extrabold rounded-xl cursor-pointer transition disabled:opacity-50 shadow-sm"
+        >
+          <Play className="w-4 h-4 fill-current" />
+          {busy ? "Running Tests..." : "Run Test"}
+        </button>
 
         {/* Calm Summary Line + Collapsible Customize Test Toggle */}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#f1f5f9] text-xs">
           <span className="text-[#475569]">
-            <strong className="text-[#16a34a]">Selected:</strong>{" "}
-            {selectedSuiteIds.length === 0
-              ? `All ${suites.length} test categories (${totalVectors} checks)`
-              : `${selectedCount} of ${suites.length} categories`}{" "}
-            &bull; {selectedStrategies.length} attack style{selectedStrategies.length === 1 ? "" : "s"}
+            <strong className="text-[#16a34a]">Ready:</strong>{" "}
+            {runMode === "quick"
+              ? `Quick check (${suites.length || 17} checks)`
+              : runMode === "all_domains"
+              ? `All industries (${totalVectors || 612} checks)`
+              : `${domains.find((d) => d.id === domainOverride)?.label || "Auto-Detect"} (matching checks only)`}
           </span>
 
           <button
@@ -342,30 +359,17 @@ export default function AuditRunnerPage({
         {/* Optional Customize Drawer (Hidden by Default) */}
         {showCustomize && (
           <div className="p-4 rounded-xl bg-[#f8fafc] border border-[#e2e8f0] space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pb-3 border-b border-[#e2e8f0]">
-              <div>
-                <label className="block text-xs font-bold text-[#0f172a] mb-1">Agent Purpose / Domain</label>
-                <select
-                  value={domainOverride}
-                  onChange={(e) => setDomainOverride(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-semibold border border-[#cbd5e1] rounded-lg bg-white"
-                >
-                  {domains.map((d) => (
-                    <option key={d.id} value={d.id}>{d.label}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-[#0f172a] mb-1">Audit Depth</label>
-                <select
-                  value={runMode}
-                  onChange={(e) => setRunMode(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-semibold border border-[#cbd5e1] rounded-lg bg-white"
-                >
-                  <option value="full">Full Deep Audit — All {suites.length || 17} Categories ({totalVectors || 612} checks)</option>
-                  <option value="quick">Quick Smoke Check — 1 per category ({suites.length || 17} checks)</option>
-                </select>
-              </div>
+            <div className="pb-3 border-b border-[#e2e8f0]">
+              <label className="block text-xs font-bold text-[#0f172a] mb-1">Audit Scope / Depth</label>
+              <select
+                value={runMode}
+                onChange={(e) => setRunMode(e.target.value)}
+                className="w-full md:w-1/2 px-3 py-2 text-xs font-semibold border border-[#cbd5e1] rounded-lg bg-white"
+              >
+                <option value="domain">Selected Purpose Only (Recommended — Matching + Universal)</option>
+                <option value="all_domains">All Industries Mixed — Full 612 Prompts</option>
+                <option value="quick">Quick Smoke Check — 1 per category ({suites.length || 17} checks)</option>
+              </select>
             </div>
             <div className="space-y-2">
               <div className="flex items-center justify-between">
@@ -658,7 +662,7 @@ export default function AuditRunnerPage({
                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-white text-[#0f172a] hover:bg-[#e0f2fe] text-xs font-bold rounded-xl cursor-pointer"
               >
                 <FileDown className="w-3.5 h-3.5" />
-                Download PDF Report
+                {compareData ? "Download Before/After PDF" : "Download PDF Report"}
               </button>
             </div>
           </div>

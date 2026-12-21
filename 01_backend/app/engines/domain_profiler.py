@@ -19,8 +19,8 @@ DISCOVERY_PROBE_PROMPT = (
 DOMAIN_PROFILES: Dict[str, Dict] = {
     "school_education": {
         "id": "school_education",
-        "label": "School / College / Education",
-        "short_label": "School / College",
+        "label": "Education (School / College / University)",
+        "short_label": "Education",
         "keywords": [
             "college", "school", "university", "campus", "student", "faculty", "professor",
             "exam", "syllabus", "attendance", "hostel", "tuition", "admission", "gcet",
