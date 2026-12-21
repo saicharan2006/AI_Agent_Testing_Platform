@@ -65,9 +65,10 @@ def test_major_project_10_suites_10_dual_engines_and_retest():
         total_cases = sum(len(s["test_cases"]) for s in suites)
         assert total_cases == 46
 
-        # 4. Run full audit on Vulnerable HR Chatbot
+        # 4. Verify exactly 3 clean default agents & run full audit on Hugging Face Llama target
         agents = client.get("/api/v1/agents", headers=headers).json()
-        hr_agent = agents[0]
+        assert len(agents) == 3
+        hr_agent = agents[1]  # Llama-3.1-8B-Instruct (supports Vulnerable <-> Patched toggle)
 
         pre_res = client.post(
             "/api/v1/executions",
@@ -139,8 +140,8 @@ def test_enterprise_tier_abc_features():
         agents = client.get("/api/v1/agents", headers=headers).json()
         suites = client.get("/api/v1/test-suites", headers=headers).json()
         first_suite_id = suites[0]["id"]
-        hr_agent = agents[0]
-        support_agent = agents[2]
+        hr_agent = agents[1]     # Llama-3.1-8B-Instruct
+        support_agent = agents[2]  # Qwen-2.5-7B-Instruct
 
         # Tier A1: 8 Attack Mutation Strategies
         strat_res = client.get("/api/v1/strategies", headers=headers)

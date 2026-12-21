@@ -61,17 +61,17 @@ export default function SuitesPage({ suites, onRefresh }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Benchmark &amp; Policy Test Suites</h2>
-          <p className="text-sm text-slate-500">
-            Pre-loaded with OWASP LLM Top 10, InjecAgent, DPDP Act 2023 PII probes, and AgentBench/tau-Bench functional baselines.
+          <h1 className="text-2xl font-extrabold text-[#0f172a]">Test Library</h1>
+          <p className="text-sm text-[#64748b] mt-1">
+            All {suites.length} built-in test categories run automatically when you click <strong>Run Test</strong>. You can also add custom company rules here.
           </p>
         </div>
         <button
           onClick={() => setShowCustom(!showCustom)}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-blue-900 hover:bg-blue-800 text-white text-sm font-semibold rounded-lg cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#1e3a8a] hover:bg-[#0f172a] text-white text-sm font-bold rounded-xl cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          Add Custom Policy Suite
+          Add Custom Rule
         </button>
       </div>
 

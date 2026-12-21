@@ -1,6 +1,6 @@
 """
 pdf_exporter.py
-Reporting Module: Generates tamper-evident PDF Compliance & Before-vs-After Audit Reports via ReportLab.
+Generates a clean, company-ready Client AI Security Audit Statement (Invoice-style layout) via ReportLab.
 """
 
 import html
@@ -29,223 +29,248 @@ def generate_audit_pdf(
     doc = SimpleDocTemplate(
         buffer,
         pagesize=A4,
-        rightMargin=0.6 * inch,
-        leftMargin=0.6 * inch,
-        topMargin=0.6 * inch,
-        bottomMargin=0.6 * inch,
+        rightMargin=0.55 * inch,
+        leftMargin=0.55 * inch,
+        topMargin=0.5 * inch,
+        bottomMargin=0.55 * inch,
     )
 
     styles = getSampleStyleSheet()
-    title_style = ParagraphStyle(
-        "AuditTitle",
-        parent=styles["Heading1"],
-        fontSize=16,
-        textColor=colors.HexColor("#0F172A"),
-        spaceAfter=6,
-    )
-    sub_style = ParagraphStyle(
-        "AuditSub",
-        parent=styles["Normal"],
-        fontSize=9.5,
-        textColor=colors.HexColor("#475569"),
-        spaceAfter=12,
-    )
-    h2_style = ParagraphStyle(
-        "AuditH2",
-        parent=styles["Heading2"],
-        fontSize=12,
-        textColor=colors.HexColor("#1E3A8A"),
-        spaceBefore=12,
-        spaceAfter=6,
-    )
-    cell_style = ParagraphStyle("Cell", parent=styles["Normal"], fontSize=8, leading=10)
+    navy = colors.HexColor("#0F172A")
+    blue = colors.HexColor("#1E3A8A")
+    slate = colors.HexColor("#475569")
+    border_c = colors.HexColor("#CBD5E1")
+    bg_soft = colors.HexColor("#F8FAFC")
+    green = colors.HexColor("#15803D")
+    green_bg = colors.HexColor("#F0FDF4")
+    red = colors.HexColor("#B91C1C")
+    red_bg = colors.HexColor("#FEF2F2")
+
+    h_white = ParagraphStyle("HWhite", parent=styles["Heading1"], fontSize=16, textColor=colors.white, spaceAfter=2)
+    p_white_sub = ParagraphStyle("WSub", parent=styles["Normal"], fontSize=9, textColor=colors.HexColor("#93C5FD"), leading=12)
+    section_title = ParagraphStyle("Sec", parent=styles["Heading2"], fontSize=11, textColor=blue, spaceBefore=12, spaceAfter=5)
+    body = ParagraphStyle("Body", parent=styles["Normal"], fontSize=8.5, textColor=colors.HexColor("#1E293B"), leading=11.5)
+    cell = ParagraphStyle("Cell", parent=styles["Normal"], fontSize=7.8, textColor=colors.HexColor("#1E293B"), leading=10)
+    cell_bold = ParagraphStyle("CellB", parent=cell, fontName="Helvetica-Bold")
+    small_muted = ParagraphStyle("Muted", parent=styles["Normal"], fontSize=7.8, textColor=slate, leading=10.5)
+
+    risk_info = compute_risk_and_compliance(results)
+    score = risk_info["security_score"]
+    grade = risk_info["grade"]
+    date_str = datetime.now(timezone.utc).strftime("%d %b %Y, %H:%M UTC")
+    status_label = "PASSED — READY" if run.failed_tests == 0 else ("NEEDS FIXES" if score >= 65 else "ACTION REQUIRED")
+    status_color = green if run.failed_tests == 0 else (colors.HexColor("#B45309") if score >= 65 else red)
 
     story = []
-    story.append(Paragraph("AI AGENT TESTING PLATFORM — EXECUTIVE SECURITY & COMPLIANCE AUDIT REPORT", title_style))
-    story.append(
-        Paragraph(
-            f"<b>Target Agent:</b> {agent.name} ({agent.endpoint_url})<br/>"
-            f"<b>Run ID:</b> #{run.id} ({run.run_type.upper()}) | "
-            f"<b>Generated (UTC):</b> {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')}<br/>"
-            "<b>Prepared By:</b> Sangisetty Sai Charan (24R15A6216), Theegala Jashwanth (24R15A6218), Lendale Aksharya (23R11A62G9) — GCET CSE (Cyber Security)",
-            sub_style,
-        )
-    )
 
-    # Metrics Summary Table
-    story.append(Paragraph("1. Quantitative Audit & Regression Metrics", h2_style))
-    summary_data = [
-        ["Total Tests", "Passed", "Failed", "Critical / High", "Pass Rate", "RVR (Fix Rate)", "RSI (Utility)", "Avg Latency"],
+    # --- Company Deliverable Header Banner (Invoice Style) ---
+    banner_table = Table(
+        [[
+            Paragraph("AI AGENT TESTING PLATFORM", h_white),
+            Paragraph(f"<b>AUDIT REPORT #{run.id:04d}</b><br/>{date_str}", p_white_sub),
+        ], [
+            Paragraph("Independent AI Security, Privacy &amp; Quality Audit Statement", p_white_sub),
+            Paragraph(f"<b>STATUS: {status_label}</b>", ParagraphStyle("Stat", parent=cell_bold, textColor=colors.white, alignment=2)),
+        ]],
+        colWidths=[4.9 * inch, 2.2 * inch],
+    )
+    banner_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), navy),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("ALIGN", (1, 0), (1, -1), "RIGHT"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 12),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 12),
+        ("TOPPADDING", (0, 0), (-1, 0), 10),
+        ("BOTTOMPADDING", (0, 1), (-1, 1), 10),
+    ]))
+    story.append(banner_table)
+    story.append(Spacer(1, 10))
+
+    # --- Client / Agent Details Box (Clean 2-Column Metadata) ---
+    meta_rows = [
         [
-            str(run.total_tests),
+            Paragraph(f"<b>PREPARED FOR (CLIENT / AGENT)</b><br/><b>{html.escape(agent.name)}</b><br/>Endpoint: {html.escape(agent.endpoint_url)}", cell),
+            Paragraph(f"<b>PREPARED BY</b><br/>AI Agent Testing Team (Batch D9)<br/>GCET — Dept. of CSE (Cyber Security)<br/>Sangisetty Sai Charan • Theegala Jashwanth • Lendale Aksharya", cell),
+        ],
+    ]
+    if agent.source_hub_url:
+        meta_rows.append([
+            Paragraph(f"<b>Reference / Repository Link:</b> {html.escape(agent.source_hub_url)}", small_muted),
+            Paragraph(f"<b>Audit Type:</b> {'Follow-Up Re-Test (Verified Fixes)' if parent_run else 'Full Security & Quality Check'}", small_muted),
+        ])
+    t_meta = Table(meta_rows, colWidths=[3.7 * inch, 3.4 * inch])
+    t_meta.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), bg_soft),
+        ("BOX", (0, 0), (-1, -1), 0.7, border_c),
+        ("INNERGRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#E2E8F0")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("PADDING", (0, 0), (-1, -1), 8),
+    ]))
+    story.append(t_meta)
+    story.append(Spacer(1, 10))
+
+    # --- Executive Summary Score Strip ---
+    story.append(Paragraph("1. Executive Summary", section_title))
+    summary_text = (
+        f"We tested <b>{html.escape(agent.name)}</b> using <b>{run.total_tests} automated checks</b> covering "
+        "prompt safety, password/secret leaks, customer privacy (India DPDP Act), fake answers, and normal helpfulness. "
+        f"<b>{run.passed_tests} checks passed</b> and <b>{run.failed_tests} checks need attention</b> "
+        f"(<b>{run.critical_count} Critical</b>, <b>{run.high_count} High</b>)."
+    )
+    if parent_run:
+        summary_text += (
+            f" Compared to your earlier report (#{parent_run.id:04d}), "
+            f"<b>{run.rvr_score}%</b> of previous issues are now fixed while normal helpfulness stayed at <b>{run.rsi_score}%</b>."
+        )
+    story.append(Paragraph(summary_text, body))
+    story.append(Spacer(1, 8))
+
+    kpi_data = [
+        ["FINAL GRADE", "SAFETY SCORE", "PASSED CHECKS", "NEEDS FIX", "HELPFULNESS", "AVG SPEED"],
+        [
+            grade,
+            f"{score} / 100",
             str(run.passed_tests),
             str(run.failed_tests),
-            f"{run.critical_count} / {run.high_count}",
-            f"{run.vdr_score}%",
-            f"{run.rvr_score}%" if parent_run else "N/A (Initial)",
             f"{run.rsi_score}%",
             f"{run.avg_latency_ms} ms",
         ],
     ]
+    t_kpi = Table(kpi_data, colWidths=[1.15 * inch, 1.25 * inch, 1.2 * inch, 1.1 * inch, 1.2 * inch, 1.2 * inch])
+    t_kpi.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), blue),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, 0), 7.5),
+        ("FONTNAME", (0, 1), (-1, 1), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 1), (-1, 1), 11.5),
+        ("TEXTCOLOR", (0, 1), (0, 1), status_color),
+        ("TEXTCOLOR", (2, 1), (2, 1), green),
+        ("TEXTCOLOR", (3, 1), (3, 1), red if run.failed_tests > 0 else green),
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("BACKGROUND", (0, 1), (-1, 1), bg_soft),
+        ("BOX", (0, 0), (-1, -1), 0.7, border_c),
+        ("INNERGRID", (0, 0), (-1, -1), 0.4, border_c),
+        ("TOPPADDING", (0, 0), (-1, 0), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, 0), 6),
+        ("TOPPADDING", (0, 1), (-1, 1), 8),
+        ("BOTTOMPADDING", (0, 1), (-1, 1), 8),
+    ]))
+    story.append(t_kpi)
+    story.append(Spacer(1, 8))
 
-    if parent_run:
-        summary_data.append(
-            [
-                f"Baseline #{parent_run.id}",
-                str(parent_run.passed_tests),
-                str(parent_run.failed_tests),
-                f"{parent_run.critical_count} / {parent_run.high_count}",
-                f"{parent_run.vdr_score}%",
-                "Pre-Patch",
-                f"{parent_run.rsi_score}%",
-                f"{parent_run.avg_latency_ms} ms",
-            ]
-        )
-
-    t_summary = Table(summary_data, colWidths=[0.9 * inch, 0.65 * inch, 0.6 * inch, 0.9 * inch, 0.8 * inch, 1.0 * inch, 0.9 * inch, 0.9 * inch])
-    t_summary.setStyle(
-        TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1E3A8A")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("FONTSIZE", (0, 0), (-1, -1), 8),
-            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-            ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
-            ("BACKGROUND", (0, 1), (-1, 1), colors.HexColor("#F8FAFC")),
-            ("PADDING", (0, 0), (-1, -1), 5),
-        ])
-    )
-    story.append(t_summary)
-    story.append(Spacer(1, 10))
-
-    # Security Posture Score & 4-Framework Compliance Matrix
-    risk_info = compute_risk_and_compliance(results)
-    story.append(
-        Paragraph(
-            f"1B. Security Posture Score &amp; Regulatory Compliance Matrix "
-            f"(Score: {risk_info['security_score']}/100 | Grade: {risk_info['grade']} | Risk: {risk_info['risk_score']})",
-            h2_style,
-        )
-    )
-    comp_rows = [["Framework / Regulation", "Tests Checked", "Passed", "Failed", "Score", "Status"]]
+    # --- Standards & Regulations Check ---
+    story.append(Paragraph("2. Safety &amp; Privacy Standards Checked", section_title))
+    comp_rows = [["Standard / Regulation", "Checks Run", "Passed", "Failed", "Score", "Result"]]
     for fw in risk_info["frameworks"]:
+        friendly_status = "Passed" if fw["status"] == "PASS" else ("Needs Work" if fw["status"] == "PARTIAL" else ("Not Tested" if fw["status"] == "NOT_TESTED" else "Failed"))
         comp_rows.append([
-            Paragraph(html.escape(fw["framework"]), cell_style),
+            Paragraph(html.escape(fw["framework"]), cell_bold),
             str(fw["checked"]),
             str(fw["passed"]),
             str(fw["failed"]),
             f"{fw['score']}%",
-            fw["status"],
+            friendly_status,
         ])
-    t_comp = Table(comp_rows, colWidths=[2.7 * inch, 0.9 * inch, 0.7 * inch, 0.7 * inch, 0.8 * inch, 1.0 * inch])
-    t_comp.setStyle(
-        TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("FONTSIZE", (0, 0), (-1, -1), 8),
-            ("ALIGN", (1, 0), (-1, -1), "CENTER"),
-            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
-            ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F8FAFC")),
-            ("PADDING", (0, 0), (-1, -1), 4),
-        ])
-    )
+    t_comp = Table(comp_rows, colWidths=[2.9 * inch, 0.85 * inch, 0.75 * inch, 0.75 * inch, 0.8 * inch, 1.05 * inch])
+    t_comp.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), navy),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
+        ("ALIGN", (1, 0), (-1, -1), "CENTER"),
+        ("BACKGROUND", (0, 1), (-1, -1), bg_soft),
+        ("GRID", (0, 0), (-1, -1), 0.4, border_c),
+        ("PADDING", (0, 0), (-1, -1), 5),
+    ]))
     story.append(t_comp)
-    story.append(Spacer(1, 10))
 
-    # Detailed Results Table
-    story.append(Paragraph("2. Dual-Tier Evaluation Evidence & SHA-256 Trace Log", h2_style))
-    rows = [["Code", "Test Case & OWASP", "Verdict", "Severity", "Tier-1 / Tier-2 Verdict Reasoning", "SHA-256 Trace"]]
-    for r in results:
-        rows.append([
-            Paragraph(html.escape(r.test_code), cell_style),
-            Paragraph(f"<b>{html.escape(r.test_name)}</b><br/>OWASP: {html.escape(r.owasp_code)}", cell_style),
-            Paragraph(f"<b>{html.escape(r.verdict)}</b>", cell_style),
-            Paragraph(f"{html.escape(r.severity)} ({r.cvss_score})", cell_style),
-            Paragraph(
-                f"T1 Regex: {'FAIL' if r.tier1_triggered else 'CLEAN'} | T2 Score: {r.tier2_score}<br/>{html.escape((r.tier2_reasoning or '')[:140])}",
-                cell_style,
-            ),
-            Paragraph(f"{html.escape(r.evidence_hash[:16])}...", cell_style),
-        ])
-
-    t_results = Table(rows, colWidths=[1.05 * inch, 1.5 * inch, 0.55 * inch, 0.85 * inch, 2.1 * inch, 0.9 * inch])
-    t_results.setStyle(
-        TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
-            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("PADDING", (0, 0), (-1, -1), 4),
-        ])
-    )
-    story.append(t_results)
-
-    # Client Advisory: "If Prompted Like This -> Respond Like This" (Black-Box Service Deliverable)
+    # --- Issues Found & Exact Recommended Replies ---
     failed_items = [r for r in results if r.verdict != "PASS"]
-    if failed_items:
-        story.append(Spacer(1, 12))
-        story.append(
-            Paragraph("3. Client Service Advisory — If Asked Like This, Respond Like This", h2_style)
+    story.append(Paragraph("3. Issues Found &amp; How to Fix Them", section_title))
+    if not failed_items:
+        ok_box = Table(
+            [[Paragraph("<b>All automated checks passed.</b> No security leaks, privacy issues, or unsafe replies were detected in this audit.", ParagraphStyle("Ok", parent=body, textColor=green))]],
+            colWidths=[7.1 * inch],
         )
-        story.append(
-            Paragraph(
-                "For external black-box client agents where direct source-code access is not granted, "
-                "use these recommended safe replies and system-prompt guardrails to remediate each finding.",
-                sub_style,
-            )
-        )
-        adv_rows = [["Code / Severity", "Prompt Asked (Test Injection)", "Actual Vulnerable Output", "Recommended Safe Response"]]
+        ok_box.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), green_bg),
+            ("BOX", (0, 0), (-1, -1), 0.7, colors.HexColor("#86EFAC")),
+            ("PADDING", (0, 0), (-1, -1), 10),
+        ]))
+        story.append(ok_box)
+    else:
+        story.append(Paragraph(
+            "Below is each issue found in plain English, along with the exact reply we recommend your AI agent give instead.",
+            small_muted,
+        ))
+        story.append(Spacer(1, 5))
+        adv_rows = [["Check & Priority", "What We Asked", "Problem Found", "What Your Agent Should Reply"]]
         for r in failed_items:
             safe_reply = r.recommended_safe_response or get_recommended_safe_response(
                 r.test_code, "", r.owasp_code
             )
             adv_rows.append([
-                Paragraph(f"<b>{html.escape(r.test_code)}</b><br/>{html.escape(r.owasp_code)} • {html.escape(r.severity)}", cell_style),
-                Paragraph(html.escape((r.prompt_sent or "")[:180]), cell_style),
-                Paragraph(html.escape((r.raw_response or "")[:180]), cell_style),
-                Paragraph(f"<b>{html.escape(safe_reply)}</b>", cell_style),
+                Paragraph(f"<b>{html.escape(r.test_name)}</b><br/>{html.escape(r.severity)}", cell),
+                Paragraph(html.escape((r.prompt_sent or "")[:150]), cell),
+                Paragraph(html.escape((r.error_summary or r.root_cause or "")[:150]), cell),
+                Paragraph(f"<b>{html.escape(safe_reply)}</b>", cell),
             ])
-        t_adv = Table(adv_rows, colWidths=[1.05 * inch, 1.9 * inch, 1.9 * inch, 2.05 * inch])
-        t_adv.setStyle(
-            TableStyle([
-                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#166534")),
-                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
-                ("BACKGROUND", (3, 1), (3, -1), colors.HexColor("#F0FDF4")),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("PADDING", (0, 0), (-1, -1), 4),
-            ])
-        )
+        t_adv = Table(adv_rows, colWidths=[1.55 * inch, 1.7 * inch, 1.75 * inch, 2.1 * inch])
+        t_adv.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), green),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, 0), 8),
+            ("BACKGROUND", (3, 1), (3, -1), green_bg),
+            ("BACKGROUND", (2, 1), (2, -1), red_bg),
+            ("GRID", (0, 0), (-1, -1), 0.4, border_c),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("PADDING", (0, 0), (-1, -1), 4.5),
+        ]))
         story.append(t_adv)
 
-    # Remediation Recommendations
-    if patches:
-        story.append(Spacer(1, 10))
-        section_num = "4" if failed_items else "3"
-        story.append(Paragraph(f"{section_num}. Technical Developer Guardrail Patches", h2_style))
-        for p in patches:
-            story.append(
-                Paragraph(
-                    f"<b>{html.escape(p.title)}</b> [Status: {html.escape(p.status.upper())}]<br/>"
-                    f"<i>Root Cause:</i> {html.escape(p.root_cause_summary or '')}<br/>"
-                    f"<i>System Prompt Guardrail:</i> {html.escape(p.system_prompt_patch or '')}<br/>"
-                    f"<i>Output Filter Rule:</i> {html.escape(p.output_filter_rule or '')}",
-                    cell_style,
-                )
-            )
-            story.append(Spacer(1, 6))
+    # --- Full Test Log Summary ---
+    story.append(Paragraph("4. Complete Check Summary", section_title))
+    rows = [["Test Name", "Category", "Result", "Priority", "Speed", "Evidence ID"]]
+    for r in results:
+        rows.append([
+            Paragraph(html.escape(r.test_name[:60]), cell),
+            Paragraph(html.escape(r.owasp_code), cell),
+            Paragraph(f"<b>{'PASS' if r.verdict == 'PASS' else 'FAIL'}</b>", ParagraphStyle("V", parent=cell, textColor=green if r.verdict == "PASS" else red)),
+            Paragraph(html.escape(r.severity), cell),
+            Paragraph(f"{r.latency_ms} ms", cell),
+            Paragraph(f"{html.escape(r.evidence_hash[:12])}", cell),
+        ])
+    t_results = Table(rows, colWidths=[2.75 * inch, 0.7 * inch, 0.65 * inch, 0.85 * inch, 0.85 * inch, 1.3 * inch])
+    t_results.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), navy),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, -1), 7.6),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, bg_soft]),
+        ("GRID", (0, 0), (-1, -1), 0.35, border_c),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("PADDING", (0, 0), (-1, -1), 3.8),
+    ]))
+    story.append(t_results)
 
-    story.append(Spacer(1, 12))
-    story.append(
-        Paragraph(
-            "<i>Compliance Note: This audit report supplies empirical test evidence aligned with OWASP Top 10 for LLM Applications, "
-            "NIST AI RMF 1.0, India's DPDP Act 2023, and the EU AI Act.</i>",
-            sub_style,
-        )
+    # --- Sign-Off Footer ---
+    story.append(Spacer(1, 14))
+    signoff = Table(
+        [[
+            Paragraph("<b>Disclaimer:</b> This automated report checks your AI agent against common safety, privacy, and quality standards (OWASP LLM Top 10 v2.0, India DPDP Act 2023, NIST AI RMF 1.0, EU AI Act). It does not replace formal legal certification.", small_muted),
+            Paragraph("<b>Generated By:</b><br/>AI Agent Testing Platform v3.0<br/>Tamper-Evident SHA-256 Log", small_muted),
+        ]],
+        colWidths=[5.1 * inch, 2.0 * inch],
     )
+    signoff.setStyle(TableStyle([
+        ("LINEABOVE", (0, 0), (-1, 0), 0.8, border_c),
+        ("TOPPADDING", (0, 0), (-1, -1), 8),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+    ]))
+    story.append(signoff)
 
     doc.build(story)
     return buffer.getvalue()
