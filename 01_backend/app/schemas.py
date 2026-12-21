@@ -143,6 +143,9 @@ class ExecutionRequest(BaseModel):
     suite_ids: List[int] = Field(default_factory=list)
     test_case_ids: List[int] = Field(default_factory=list)
     run_type: str = "initial"
+    strategies: List[str] = Field(default_factory=lambda: ["direct"])
+    use_cache: bool = True
+    custom_assertions: Dict[str, Any] = Field(default_factory=dict)
 
 
 class RetestRequest(BaseModel):

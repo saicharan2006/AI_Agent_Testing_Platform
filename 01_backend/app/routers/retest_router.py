@@ -55,6 +55,7 @@ async def run_closed_loop_retest(
         suite_id=parent_run.suite_id,
         run_type="retest",
         parent_run_id=parent_run.id,
+        use_cache=False,  # Always bypass cache after patching so live fixes are re-evaluated
     )
 
     if req.mark_patches_verified:

@@ -39,6 +39,9 @@ async def trigger_execution(
         test_cases=cases,
         suite_id=primary_suite_id,
         run_type=req.run_type or "initial",
+        strategies=req.strategies,
+        use_cache=req.use_cache,
+        custom_assertions=req.custom_assertions,
     )
     return (
         db.query(ExecutionRun)

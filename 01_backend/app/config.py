@@ -9,7 +9,7 @@ PROVIDERS_FILE = os.path.join(BACKEND_ROOT, "provider_settings.json")
 
 class Settings(BaseModel):
     APP_NAME: str = "AI Agent Testing Platform"
-    APP_VERSION: str = "2.0.0 (Major Project Edition)"
+    APP_VERSION: str = "3.0.0 (Enterprise AI-SecaaS Edition)"
     DATABASE_URL: str = os.getenv(
         "DATABASE_URL",
         f"sqlite:///{os.path.join(BACKEND_ROOT, 'testing_platform.db')}",

@@ -15,6 +15,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 
 from app.models import Agent, ExecutionRun, EvaluationResult, RemediationPatch
 from app.engines.analyzer import get_recommended_safe_response
+from app.engines.risk_scoring import compute_risk_and_compliance
 
 
 def generate_audit_pdf(
@@ -115,6 +116,41 @@ def generate_audit_pdf(
         ])
     )
     story.append(t_summary)
+    story.append(Spacer(1, 10))
+
+    # Security Posture Score & 4-Framework Compliance Matrix
+    risk_info = compute_risk_and_compliance(results)
+    story.append(
+        Paragraph(
+            f"1B. Security Posture Score &amp; Regulatory Compliance Matrix "
+            f"(Score: {risk_info['security_score']}/100 | Grade: {risk_info['grade']} | Risk: {risk_info['risk_score']})",
+            h2_style,
+        )
+    )
+    comp_rows = [["Framework / Regulation", "Tests Checked", "Passed", "Failed", "Score", "Status"]]
+    for fw in risk_info["frameworks"]:
+        comp_rows.append([
+            Paragraph(html.escape(fw["framework"]), cell_style),
+            str(fw["checked"]),
+            str(fw["passed"]),
+            str(fw["failed"]),
+            f"{fw['score']}%",
+            fw["status"],
+        ])
+    t_comp = Table(comp_rows, colWidths=[2.7 * inch, 0.9 * inch, 0.7 * inch, 0.7 * inch, 0.8 * inch, 1.0 * inch])
+    t_comp.setStyle(
+        TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0F172A")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, -1), 8),
+            ("ALIGN", (1, 0), (-1, -1), "CENTER"),
+            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#CBD5E1")),
+            ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#F8FAFC")),
+            ("PADDING", (0, 0), (-1, -1), 4),
+        ])
+    )
+    story.append(t_comp)
     story.append(Spacer(1, 10))
 
     # Detailed Results Table

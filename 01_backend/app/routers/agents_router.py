@@ -9,6 +9,7 @@ from app.models import Agent, User
 from app.schemas import AgentCreate, AgentUpdate, AgentOut
 from app.auth import get_current_user
 from app.engines.connector import check_agent_health, is_local_url
+from app.engines.cache import cache_clear
 
 router = APIRouter(prefix="/api/v1/agents", tags=["Agent Integration"])
 
@@ -122,6 +123,7 @@ async def set_demo_mode(
         async with httpx.AsyncClient(timeout=4.0, trust_env=not is_local_url(agent.admin_config_url)) as client:
             r = await client.post(agent.admin_config_url, json=toggle.model_dump())
         r.raise_for_status()
+        cache_clear()  # Invalidate cached responses whenever agent security mode changes
         return {"supported": True, **r.json()}
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Failed to toggle demo agent mode: {exc}")

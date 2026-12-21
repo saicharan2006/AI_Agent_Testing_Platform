@@ -16,6 +16,7 @@ from app.routers import (
     retest_router,
     reports_router,
     opensource_router,
+    enterprise_router,
 )
 
 
@@ -53,8 +54,9 @@ app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
     description=(
-        "Full-Scale Major Project: Automated AI Agent Testing Platform with 11 Testing Suites, "
-        "10 Dual-Tier Evaluation Engines, Hugging Face / Open-Source Agent Hub, and Closed-Loop Regression."
+        "Enterprise AI-SecaaS Major Project: 16 Testing Suites (46 Vectors), 8 Dynamic Attack Mutation Strategies, "
+        "10 Dual-Tier Evaluators, Multi-Agent Comparison, Adaptive Multi-Turn Red-Teaming, YAML/CLI CI/CD Gate, "
+        "Multi-Modal File Injection Scanner, SHA-256 Cache, and 0-100 Risk & Compliance Scoring."
     ),
     lifespan=lifespan,
 )
@@ -74,6 +76,7 @@ app.include_router(executions_router.router)
 app.include_router(retest_router.router)
 app.include_router(reports_router.router)
 app.include_router(opensource_router.router)
+app.include_router(enterprise_router.router)
 
 
 @app.get("/")

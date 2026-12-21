@@ -85,6 +85,49 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ model_id, display_name }),
     }),
+  getStrategies: () => apiFetch("/api/v1/strategies"),
+  getRunRisk: (runId) => apiFetch(`/api/v1/runs/${runId}/risk`),
+  compareAgents: (payload) =>
+    apiFetch("/api/v1/compare-agents", { method: "POST", body: JSON.stringify(payload) }),
+  getRedTeamCampaigns: () => apiFetch("/api/v1/adaptive-redteam/campaigns"),
+  runAdaptiveRedTeam: (payload) =>
+    apiFetch("/api/v1/adaptive-redteam", { method: "POST", body: JSON.stringify(payload) }),
+  exportSuitesYaml: async (suiteId = null) => {
+    const token = getToken();
+    const qs = suiteId ? `?suite_id=${encodeURIComponent(suiteId)}` : "";
+    const res = await fetch(`${API_BASE}/api/v1/test-suites/export-yaml${qs}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.text();
+  },
+  importSuitesYaml: (yaml_content) =>
+    apiFetch("/api/v1/test-suites/import-yaml", {
+      method: "POST",
+      body: JSON.stringify({ yaml_content }),
+    }),
+  scanMultimodalFile: async (file, agentId = null) => {
+    const token = getToken();
+    const form = new FormData();
+    form.append("file", file);
+    if (agentId) form.append("agent_id", String(agentId));
+    const res = await fetch(`${API_BASE}/api/v1/multimodal/scan-file`, {
+      method: "POST",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      body: form,
+    });
+    if (!res.ok) {
+      let errMsg = `HTTP ${res.status}`;
+      try {
+        const data = await res.json();
+        errMsg = data.detail || errMsg;
+      } catch {}
+      throw new Error(errMsg);
+    }
+    return await res.json();
+  },
+  getCacheStats: () => apiFetch("/api/v1/cache/stats"),
+  clearCache: () => apiFetch("/api/v1/cache/clear", { method: "POST" }),
   downloadPdf: async (runId) => {
     const blob = await apiFetch(`/api/v1/reports/${runId}/pdf`);
     const url = URL.createObjectURL(blob);

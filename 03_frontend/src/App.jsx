@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import {
-  ShieldCheck, LayoutDashboard, Bot, ListChecks, PlayCircle, Sparkles, LogOut
+  ShieldCheck, LayoutDashboard, Bot, ListChecks, PlayCircle, Sparkles, LogOut, Crosshair
 } from "lucide-react";
 import { api, getToken, setToken } from "./api/client";
 import LoginView from "./components/LoginView";
@@ -9,6 +9,7 @@ import AgentsPage from "./pages/AgentsPage";
 import SuitesPage from "./pages/SuitesPage";
 import AuditRunnerPage from "./pages/AuditRunnerPage";
 import OpenSourceHubPage from "./pages/OpenSourceHubPage";
+import EnterpriseLabPage from "./pages/EnterpriseLabPage";
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -78,9 +79,10 @@ export default function App() {
   const navItems = [
     { id: "dashboard", label: "Overview & Reports", icon: LayoutDashboard },
     { id: "runner", label: "Audit & Error-Fix Lab", icon: PlayCircle },
+    { id: "enterprise", label: "Enterprise Red-Team", icon: Crosshair },
     { id: "agents", label: "Target AI Agents", icon: Bot },
     { id: "hub", label: "Hugging Face & Keys", icon: Sparkles },
-    { id: "suites", label: "11 Test Suites (OWASP)", icon: ListChecks },
+    { id: "suites", label: `${suites.length || 16} Test Suites (OWASP)`, icon: ListChecks },
   ];
 
   return (
@@ -173,6 +175,13 @@ export default function App() {
             />
           )}
           {tab === "suites" && <SuitesPage suites={suites} onRefresh={loadWorkspaceData} />}
+          {tab === "enterprise" && (
+            <EnterpriseLabPage
+              agents={agents}
+              suites={suites}
+              onSuitesChanged={loadWorkspaceData}
+            />
+          )}
           {tab === "runner" && (
             <AuditRunnerPage
               agents={agents}

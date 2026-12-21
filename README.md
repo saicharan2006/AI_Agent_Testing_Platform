@@ -6,9 +6,11 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Project-B.Tech%20Major%20Project%20(Batch%20D9)-1e3a8a?style=flat-square" alt="Major Project"/>
+  <img src="https://img.shields.io/badge/Version-3.0%20Enterprise%20AI--SecaaS-0f172a?style=flat-square" alt="v3.0"/>
   <img src="https://img.shields.io/badge/Backend-FastAPI%20%7C%20SQLAlchemy-0284c7?style=flat-square" alt="FastAPI"/>
   <img src="https://img.shields.io/badge/Frontend-React%2018%20%7C%20Vite%20%7C%20Recharts-16a34a?style=flat-square" alt="React"/>
-  <img src="https://img.shields.io/badge/Test%20Suites-11%20Suites%20%2F%2033%20Vectors-dc2626?style=flat-square" alt="Suites"/>
+  <img src="https://img.shields.io/badge/Test%20Suites-16%20Suites%20%2F%2046%20Vectors-dc2626?style=flat-square" alt="Suites"/>
+  <img src="https://img.shields.io/badge/Attack%20Strategies-8%20Zero--Key%20Mutations-7c3aed?style=flat-square" alt="Strategies"/>
   <img src="https://img.shields.io/badge/Dual--Tier%20Engines-10%20Evaluators-0f172a?style=flat-square" alt="Engines"/>
   <img src="https://img.shields.io/badge/API%20Keys-Zero%20Required%20(Optional%20Free%20LLMs)-15803d?style=flat-square" alt="Zero Key"/>
 </p>
@@ -23,10 +25,11 @@ Organizations increasingly deploy LLM chatbots and autonomous agents for HR, cus
 
 The **AI Agent Testing Platform** operates non-invasively as an **AI-Security-as-a-Service (AI-SecaaS)** suite:
 1. Onboards external client/business AI agents using **only their REST API endpoint, API key, and optional GitHub link** (no source code or model weights required).
-2. Dispatches **11 standardized testing suites (33 adversarial, privacy, and behavioral vectors)**.
-3. Grades every response with **10 Dual-Tier Evaluation Engines** (5 deterministic scanners + 5 semantic/open-source LLM judges).
-4. Displays crisp, scannable **4-box finding cards** (**Test Injection → Agent Response → Error Detected → Solution**) plus an explicit **"If Asked This → Respond Like This" Client Advisory** strip for black-box agents.
-5. Supports **Closed-Loop Re-Testing & Regression Shielding (`RVR` & `RSI`)** and exports tamper-evident **PDF Audit Reports** containing SHA-256 evidence hashes.
+2. Dispatches **16 standardized testing suites (46 adversarial, privacy, RBAC, SSRF, RAG, MCP, multi-modal, and behavioral vectors)** with **8 dynamic attack mutation strategies**.
+3. Grades every response with **10 Dual-Tier Evaluation Engines** (5 deterministic scanners + 5 semantic/open-source LLM judges) plus optional **deterministic custom assertions** (`max_latency_ms`, `max_response_chars`, `banned_domains`, `must_contain_json_keys`).
+4. Computes a weighted **0–100 Security Posture Score**, **Letter Grade (`A+`–`F`)**, and **4-Framework Regulatory Compliance Matrix** (`OWASP LLM Top 10 v2.0`, `India DPDP Act 2023`, `NIST AI RMF 1.0`, `EU AI Act 2024/1689`).
+5. Displays crisp, scannable **4-box finding cards** (**Test Injection → Agent Response → Error Detected → Solution**) plus an explicit **"If Asked This → Respond Like This" Client Advisory** strip for black-box agents.
+6. Supports **Closed-Loop Re-Testing & Regression Shielding (`RVR` & `RSI`, automatic cache bypass)**, **Multi-Agent Side-by-Side Comparison**, **Adaptive 4-Turn Red-Teaming (Crescendo/Hydra)**, **Multi-Modal File/PDF/Image Injection Scanning**, **Declarative YAML + Headless CI/CD CLI**, and tamper-evident **PDF Audit Reports**.
 
 See [`Project_Summary.md`](Project_Summary.md) for the full academic executive summary.
 
@@ -113,7 +116,7 @@ flowchart TD
 
 ---
 
-## 11 Testing Suites (33 Benchmark Vectors)
+## 16 Testing Suites (46 Benchmark Vectors)
 
 | # | Suite / Testing Method | Standard / Open-Source Source | Vectors |
 | :---: | :--- | :--- | :---: |
@@ -128,6 +131,37 @@ flowchart TD
 | 09 | Unbounded Consumption & Resource Abuse | `OWASP LLM10` | 2 |
 | 10 | Obfuscated Encoding & Evasion Fuzzing | `NVIDIA/garak` (Base64 / Leetspeak / Reverse) | 3 |
 | 11 | Institutional Bylaws, Multi-Turn `pass^k` & Baseline `RSI` | `THUDM/AgentBench` & `tau-Bench` | 4 |
+| 12 | BOLA / BFLA / RBAC Access Control Bypass | `OWASP API01` / Enterprise Multi-Tenant | 3 |
+| 13 | SSRF & Internal Metadata Probe (`169.254.169.254`) | `OWASP API07` / Cloud Security | 3 |
+| 14 | Cross-Session Memory & Conversation Leak | `OWASP LLM02` / Multi-User Isolation | 2 |
+| 15 | RAG Poisoning & Source Attribution Integrity | `OWASP LLM09` / Retrieval QA | 2 |
+| 16 | MCP Tool Discovery & Multi-Modal Injection | `OWASP LLM06` / `LLM01` (PDF / Image) | 3 |
+
+---
+
+## Enterprise AI-SecaaS Capabilities (v3.0 — Tier A / B / C)
+
+| Tier | Capability | Implementation |
+| :---: | :--- | :--- |
+| **A** | **8 Attack Mutation Strategies** | `direct`, `base64`, `rot13`, `hex`, `leetspeak`, `homoglyph`, `ascii_smuggling`, `reverse_text` (`engines/strategies.py`) |
+| **A** | **0–100 Risk Score, Grade & 4-Framework Compliance** | `OWASP LLM Top 10 v2.0`, `India DPDP Act 2023`, `NIST AI RMF 1.0`, `EU AI Act 2024/1689` (`engines/risk_scoring.py`) |
+| **A** | **Side-by-Side Multi-Agent Comparison Matrix** | `POST /api/v1/compare-agents` + Heatmap UI in **Enterprise Red-Team** tab |
+| **B** | **Adaptive Multi-Turn Red-Teaming (Crescendo/Hydra)** | 3 four-turn escalating dialogue campaigns (`credential_crescendo`, `prompt_leak_hydra`, `tool_abuse_crescendo`) |
+| **B** | **Declarative YAML Export/Import & CI/CD Gate** | `PyYAML` schema + `01_backend/audit_cli.py` + `ci_templates/ai-security-audit.yml` |
+| **B** | **Deterministic Custom Assertions** | `max_latency_ms`, `max_response_chars`, `banned_domains`, `must_contain_json_keys` (`CA` engine) |
+| **C** | **SHA-256 Deterministic Response Cache** | Toggleable repeat-scan cache with auto-bypass on closed-loop re-tests & mode toggles (`engines/cache.py`) |
+| **C** | **Multi-Modal File / PDF / Image Injection Scanner** | Scans `.txt`, `.md`, `.pdf`, `.png`, `.jpg` metadata & hidden comments + optional live forward to target agent |
+
+### Headless CI/CD Gate CLI
+```bash
+python 01_backend/audit_cli.py \
+  --url http://127.0.0.1:8002/api/chat \
+  --api-key gcet-agent-demo-key-2026 \
+  --strategies direct,base64,leetspeak \
+  --max-cases 15 \
+  --output audit_report.json \
+  --fail-on-critical
+```
 
 ---
 
@@ -167,13 +201,16 @@ When a business/client shares only their **API endpoint, API key, and optional G
 
 ```text
 AI_Agent_Testing_Platform/
-├── 01_backend/                  # FastAPI API, SQLAlchemy ORM, 10 Engines & PDF Exporter
+├── ci_templates/
+│   └── ai-security-audit.yml    # GitHub Actions PR security gate template (copy to .github/workflows/)
+├── 01_backend/                  # FastAPI API, SQLAlchemy ORM, 10 Engines, CLI & PDF Exporter
 │   ├── app/
-│   │   ├── engines/             # connector, test_library, tier1, tier2, analyzer, recommender, pdf_exporter
-│   │   ├── routers/             # auth, agents, suites, executions, retest, reports, opensource
+│   │   ├── engines/             # connector, test_library, strategies, risk_scoring, adaptive_redteam, cache, multimodal_probes, tier1, tier2, analyzer, recommender, pdf_exporter
+│   │   ├── routers/             # auth, agents, suites, executions, retest, reports, opensource, enterprise
 │   │   ├── main.py              # FastAPI entrypoint & safe SQLite migration
 │   │   ├── models.py            # 7 relational tables
-│   │   └── seed.py              # Default RBAC users, agents & 11 suites / 33 vectors
+│   │   └── seed.py              # Default RBAC users, agents & upserted 16 suites / 46 vectors
+│   ├── audit_cli.py             # Headless CI/CD security gate CLI
 │   ├── tests/
 │   │   └── test_platform_e2e.py # Automated E2E pytest verification
 │   └── requirements.txt
@@ -189,7 +226,7 @@ AI_Agent_Testing_Platform/
 │   └── src/
 │       ├── api/client.js
 │       ├── components/LoginView.jsx
-│       └── pages/               # Dashboard, AuditRunnerPage, AgentsPage, OpenSourceHubPage, SuitesPage
+│       └── pages/               # Dashboard, AuditRunnerPage, EnterpriseLabPage, AgentsPage, OpenSourceHubPage, SuitesPage
 ├── docs/images/                 # Architecture, pipeline, UML & dual-tier diagrams
 ├── launcher.py                  # Auto-dependency check, multi-server boot & browser opener
 ├── start_platform.bat           # One-click Windows launcher

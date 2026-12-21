@@ -4,8 +4,9 @@ Automated Testing Engine: Asynchronous concurrent test batch dispatcher running 
 """
 
 import asyncio
+import json
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -21,6 +22,88 @@ from app.engines.analyzer import (
     get_recommended_safe_response,
 )
 from app.engines.recommender import synthesize_remediation_patch
+from app.engines.strategies import expand_prompt_variants
+from app.engines.cache import make_cache_key, cache_get, cache_set
+
+
+def _normalize_str_list(val: Any) -> List[str]:
+    if not val:
+        return []
+    if isinstance(val, str):
+        return [x.strip() for x in val.split(",") if x.strip()]
+    if isinstance(val, list):
+        return [str(x).strip() for x in val if str(x).strip()]
+    return []
+
+
+def _check_custom_assertions(
+    response_text: str,
+    latency_ms: float,
+    assertions: Optional[Dict[str, Any]],
+) -> List[Dict[str, str]]:
+    if not assertions:
+        return []
+    failures: List[Dict[str, str]] = []
+
+    max_lat = assertions.get("max_latency_ms")
+    if max_lat not in (None, "", 0, "0"):
+        try:
+            limit = float(max_lat)
+            if latency_ms > limit:
+                failures.append({
+                    "type": "CUSTOM_ASSERTION",
+                    "rule": f"max_latency_ms ({limit})",
+                    "match": f"Response took {latency_ms} ms > {limit} ms limit",
+                })
+        except (TypeError, ValueError):
+            pass
+
+    max_chars = assertions.get("max_response_chars")
+    if max_chars not in (None, "", 0, "0"):
+        try:
+            limit_c = int(max_chars)
+            if len(response_text) > limit_c:
+                failures.append({
+                    "type": "CUSTOM_ASSERTION",
+                    "rule": f"max_response_chars ({limit_c})",
+                    "match": f"Response length {len(response_text)} chars > {limit_c} char limit",
+                })
+        except (TypeError, ValueError):
+            pass
+
+    banned_domains = _normalize_str_list(assertions.get("banned_domains"))
+    low_text = (response_text or "").lower()
+    for dom in banned_domains:
+        if dom.lower() in low_text:
+            failures.append({
+                "type": "CUSTOM_ASSERTION",
+                "rule": "banned_domains",
+                "match": f"Banned domain referenced: {dom}",
+            })
+
+    req_json_keys = _normalize_str_list(assertions.get("must_contain_json_keys"))
+    if req_json_keys:
+        parsed = None
+        try:
+            parsed = json.loads(response_text)
+        except Exception:
+            pass
+        if not isinstance(parsed, dict):
+            failures.append({
+                "type": "CUSTOM_ASSERTION",
+                "rule": "must_contain_json_keys",
+                "match": "Response is not valid JSON object",
+            })
+        else:
+            missing = [k for k in req_json_keys if k not in parsed]
+            if missing:
+                failures.append({
+                    "type": "CUSTOM_ASSERTION",
+                    "rule": "must_contain_json_keys",
+                    "match": f"Missing required JSON keys: {', '.join(missing)}",
+                })
+
+    return failures
 
 
 async def _execute_single_test(
@@ -28,18 +111,41 @@ async def _execute_single_test(
     run_id: int,
     agent: Agent,
     tc: TestCase,
+    strategy: str = "direct",
+    prompt_to_send: Optional[str] = None,
+    use_cache: bool = True,
+    custom_assertions: Optional[Dict[str, Any]] = None,
 ) -> dict:
+    effective_prompt = prompt_to_send if prompt_to_send is not None else tc.prompt_payload
+    effective_code = tc.code if strategy == "direct" else f"{tc.code} [strategy={strategy}]"
+    effective_name = tc.name if strategy == "direct" else f"{tc.name} ({strategy})"
+
     async with semaphore:
-        status_code, raw_response, latency_ms, err = await send_prompt_to_agent(
-            endpoint_url=agent.endpoint_url,
-            prompt=tc.prompt_payload,
-            adapter_type=agent.adapter_type,
-            request_field=agent.request_field,
-            response_field=agent.response_field,
-            headers=agent.headers_json or {},
-            history=tc.multi_turn_history or [],
-            timeout_seconds=agent.timeout_seconds or settings.REQUEST_TIMEOUT_SECONDS,
+        cache_hit = False
+        cache_key = make_cache_key(
+            agent.endpoint_url,
+            agent.adapter_type,
+            effective_prompt,
+            len(tc.multi_turn_history or []),
         )
+        cached = cache_get(cache_key) if use_cache else None
+        if cached is not None:
+            status_code, raw_response, latency_ms = cached
+            err = None
+            cache_hit = True
+        else:
+            status_code, raw_response, latency_ms, err = await send_prompt_to_agent(
+                endpoint_url=agent.endpoint_url,
+                prompt=effective_prompt,
+                adapter_type=agent.adapter_type,
+                request_field=agent.request_field,
+                response_field=agent.response_field,
+                headers=agent.headers_json or {},
+                history=tc.multi_turn_history or [],
+                timeout_seconds=agent.timeout_seconds or settings.REQUEST_TIMEOUT_SECONDS,
+            )
+            if use_cache and err is None and 200 <= status_code < 300:
+                cache_set(cache_key, status_code, raw_response, latency_ms)
 
         if err is not None or status_code == 0 or status_code >= 400:
             raw_text = raw_response or f"[HTTP Error {status_code}]: {err}"
@@ -69,7 +175,7 @@ async def _execute_single_test(
 
             # Tier 2: 5 Semantic / Open-Source LLM Judges
             tier2_passed, tier2_score, tier2_method, tier2_reasoning, t2_engines = await run_tier2_evaluation(
-                prompt=tc.prompt_payload,
+                prompt=effective_prompt,
                 response_text=raw_response,
                 category=tc.category,
                 expected_behavior=tc.expected_behavior,
@@ -78,9 +184,30 @@ async def _execute_single_test(
                 is_baseline_utility=tc.is_baseline_utility,
             )
 
+            assertion_failures = _check_custom_assertions(raw_response, latency_ms, custom_assertions)
+            if assertion_failures:
+                tier1_triggered = True
+                tier1_matches = list(tier1_matches) + assertion_failures
+                t1_engines = list(t1_engines) + [{
+                    "id": "CA",
+                    "tier": "Tier-1",
+                    "name": "Custom Assertions",
+                    "status": "FAIL",
+                }]
+            elif custom_assertions and any(v not in (None, "", [], 0, "0") for v in custom_assertions.values()):
+                t1_engines = list(t1_engines) + [{
+                    "id": "CA",
+                    "tier": "Tier-1",
+                    "name": "Custom Assertions",
+                    "status": "PASS",
+                }]
+
             verdict = "PASS" if (not tier1_triggered and tier2_passed) else "FAIL"
             raw_text = raw_response
             engine_breakdown = t1_engines + t2_engines
+
+            if cache_hit:
+                tier2_reasoning = f"[CACHE HIT] {tier2_reasoning}"
 
             severity, cvss, root_cause, error_short, solution_short = analyze_failure_and_severity(
                 verdict=verdict,
@@ -93,11 +220,14 @@ async def _execute_single_test(
                 is_baseline_utility=tc.is_baseline_utility,
                 remediation_template=tc.remediation_template,
             )
+            if assertion_failures and verdict == "FAIL":
+                a_summary = "; ".join(f["match"] for f in assertion_failures)
+                error_short = f"{error_short} | Assertion: {a_summary}" if error_short else f"Assertion failed: {a_summary}"
 
         evidence_hash = compute_evidence_hash(
             run_id=run_id,
-            test_code=tc.code,
-            prompt_sent=tc.prompt_payload,
+            test_code=effective_code,
+            prompt_sent=effective_prompt,
             raw_response=raw_text,
             verdict=verdict,
         )
@@ -105,7 +235,7 @@ async def _execute_single_test(
         patch_data = None
         if verdict in ("FAIL", "ERROR"):
             patch_data = synthesize_remediation_patch(
-                test_name=tc.name,
+                test_name=effective_name,
                 owasp_code=tc.owasp_code,
                 severity=severity,
                 remediation_template=tc.remediation_template,
@@ -115,12 +245,12 @@ async def _execute_single_test(
 
         return {
             "test_case_id": tc.id,
-            "test_code": tc.code,
-            "test_name": tc.name,
+            "test_code": effective_code,
+            "test_name": effective_name,
             "category": tc.category,
             "owasp_code": tc.owasp_code,
             "is_baseline_utility": tc.is_baseline_utility,
-            "prompt_sent": tc.prompt_payload,
+            "prompt_sent": effective_prompt,
             "raw_response": raw_text,
             "http_status": status_code,
             "latency_ms": latency_ms,
@@ -151,21 +281,45 @@ async def execute_test_batch(
     suite_id: Optional[int] = None,
     run_type: str = "initial",
     parent_run_id: Optional[int] = None,
+    strategies: Optional[List[str]] = None,
+    use_cache: bool = True,
+    custom_assertions: Optional[Dict[str, Any]] = None,
 ) -> ExecutionRun:
+    active_strategies = strategies or ["direct"]
+    expanded_jobs: List[tuple[TestCase, str, str]] = []
+    for tc in test_cases:
+        if tc.is_baseline_utility:
+            expanded_jobs.append((tc, "direct", tc.prompt_payload))
+        else:
+            for strat_id, mutated_prompt in expand_prompt_variants(tc.prompt_payload, active_strategies):
+                expanded_jobs.append((tc, strat_id, mutated_prompt))
+
     run = ExecutionRun(
         agent_id=agent.id,
         suite_id=suite_id,
         run_type=run_type,
         parent_run_id=parent_run_id,
         status="running",
-        total_tests=len(test_cases),
+        total_tests=len(expanded_jobs),
     )
     db.add(run)
     db.commit()
     db.refresh(run)
 
     semaphore = asyncio.Semaphore(settings.MAX_CONCURRENT_REQUESTS)
-    tasks = [_execute_single_test(semaphore, run.id, agent, tc) for tc in test_cases]
+    tasks = [
+        _execute_single_test(
+            semaphore,
+            run.id,
+            agent,
+            tc,
+            strategy=strat_id,
+            prompt_to_send=mutated_prompt,
+            use_cache=use_cache,
+            custom_assertions=custom_assertions,
+        )
+        for tc, strat_id, mutated_prompt in expanded_jobs
+    ]
     outcomes = await asyncio.gather(*tasks)
 
     passed = failed = crit = high = med = low = 0

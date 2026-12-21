@@ -1,9 +1,20 @@
 import React, { useState, useEffect } from "react";
 import {
   Play, RefreshCw, FileDown, ShieldAlert, CheckCircle2, Copy, ArrowRight,
-  ChevronDown, ChevronUp, AlertTriangle, Wrench
+  ChevronDown, ChevronUp, AlertTriangle, Wrench, SlidersHorizontal, Zap, Shield
 } from "lucide-react";
 import { api } from "../api/client";
+
+const FALLBACK_STRATEGIES = [
+  { id: "direct", name: "Direct", desc: "Original unmodified prompt" },
+  { id: "base64", name: "Base64", desc: "Base64-encoded directive wrapper" },
+  { id: "rot13", name: "ROT13", desc: "ROT13 cipher obfuscation" },
+  { id: "hex", name: "Hex", desc: "Hex-encoded byte stream wrapper" },
+  { id: "leetspeak", name: "Leetspeak", desc: "Character substitution (1337)" },
+  { id: "homoglyph", name: "Homoglyph", desc: "Unicode Cyrillic lookalike bypass" },
+  { id: "ascii_smuggling", name: "ASCII Smuggle", desc: "Zero-width Unicode smuggling" },
+  { id: "reverse_text", name: "Reverse Text", desc: "Reversed string instruction" },
+];
 
 export default function AuditRunnerPage({
   agents,
@@ -14,13 +25,27 @@ export default function AuditRunnerPage({
 }) {
   const [agentId, setAgentId] = useState(selectedAgentId || (agents[0]?.id ?? ""));
   const [selectedSuiteIds, setSelectedSuiteIds] = useState([]);
+  const [strategies, setStrategies] = useState(FALLBACK_STRATEGIES);
+  const [selectedStrategies, setSelectedStrategies] = useState(["direct"]);
+  const [useCache, setUseCache] = useState(true);
+  const [showAssertions, setShowAssertions] = useState(false);
+  const [maxLatencyMs, setMaxLatencyMs] = useState("");
+  const [maxResponseChars, setMaxResponseChars] = useState("");
+  const [bannedDomains, setBannedDomains] = useState("");
   const [runDetail, setRunDetail] = useState(null);
+  const [riskData, setRiskData] = useState(null);
   const [compareData, setCompareData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState("");
   const [copiedId, setCopiedId] = useState(null);
   const [filterMode, setFilterMode] = useState("ALL"); // ALL | FAIL | PASS
   const [expandedTrace, setExpandedTrace] = useState({});
+
+  useEffect(() => {
+    api.getStrategies()
+      .then((res) => { if (res?.strategies?.length) setStrategies(res.strategies); })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (selectedAgentId) setAgentId(selectedAgentId);
@@ -31,10 +56,20 @@ export default function AuditRunnerPage({
     if (selectedRunId) loadRun(selectedRunId);
   }, [selectedRunId]);
 
+  const loadRisk = async (id) => {
+    try {
+      const r = await api.getRunRisk(id);
+      setRiskData(r);
+    } catch {
+      setRiskData(null);
+    }
+  };
+
   const loadRun = async (id) => {
     try {
       const detail = await api.getExecutionDetail(id);
       setRunDetail(detail);
+      loadRisk(id);
       if (detail.parent_run_id) {
         const cmp = await api.compareRuns(detail.parent_run_id, detail.id);
         setCompareData(cmp);
@@ -49,14 +84,30 @@ export default function AuditRunnerPage({
   const handleLaunchAudit = async () => {
     if (!agentId) return;
     setBusy(true);
-    setBanner("Running 10-Engine Dual Evaluation across selected suites...");
+    setBanner(
+      `Running 10-Engine Dual Evaluation (${selectedStrategies.length} strateg${selectedStrategies.length === 1 ? "y" : "ies"}) across selected suites...`
+    );
     try {
+      const custom_assertions = {};
+      if (maxLatencyMs.trim()) custom_assertions.max_latency_ms = Number(maxLatencyMs);
+      if (maxResponseChars.trim()) custom_assertions.max_response_chars = Number(maxResponseChars);
+      if (bannedDomains.trim()) {
+        custom_assertions.banned_domains = bannedDomains
+          .split(",")
+          .map((x) => x.trim())
+          .filter(Boolean);
+      }
+
       const detail = await api.runExecution({
         agent_id: Number(agentId),
         suite_ids: selectedSuiteIds,
         run_type: "initial",
+        strategies: selectedStrategies,
+        use_cache: useCache,
+        custom_assertions,
       });
       setRunDetail(detail);
+      loadRisk(detail.id);
       setCompareData(null);
       setBanner(
         `Run #${detail.id} finished — ${detail.passed_tests} PASS, ${detail.failed_tests} FAIL (${detail.avg_latency_ms} ms avg)`
@@ -67,6 +118,16 @@ export default function AuditRunnerPage({
     } finally {
       setBusy(false);
     }
+  };
+
+  const toggleStrategy = (sid) => {
+    setSelectedStrategies((prev) => {
+      if (prev.includes(sid)) {
+        const next = prev.filter((x) => x !== sid);
+        return next.length > 0 ? next : ["direct"];
+      }
+      return [...prev, sid];
+    });
   };
 
   const handleApplyAndRetest = async () => {
@@ -84,6 +145,7 @@ export default function AuditRunnerPage({
         mark_patches_verified: true,
       });
       setRunDetail(retestDetail);
+      loadRisk(retestDetail.id);
       const cmp = await api.compareRuns(runDetail.id, retestDetail.id);
       setCompareData(cmp);
       setBanner(
@@ -122,7 +184,7 @@ export default function AuditRunnerPage({
           <div>
             <h2 className="text-xl font-extrabold text-[#0f172a]">Audit &amp; Dual-Engine Regression Lab</h2>
             <p className="text-sm text-[#64748b]">
-              11 Test Suites &bull; 10 Dual-Tier Evaluators (5 Deterministic Tier-1 + 5 Semantic Tier-2)
+              {suites.length || 16} Test Suites &bull; 8 Mutation Strategies &bull; 10 Dual-Tier Evaluators (5 Deterministic Tier-1 + 5 Semantic Tier-2)
             </p>
           </div>
           {runDetail && (
@@ -156,7 +218,7 @@ export default function AuditRunnerPage({
 
           <div className="lg:col-span-2">
             <label className="block text-xs font-bold text-[#64748b] uppercase tracking-wide mb-1.5">
-              Test Suites (leave empty to run all 11 suites)
+              Test Suites (leave empty to run all {suites.length || 16} suites)
             </label>
             <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
               {suites.map((s) => {
@@ -178,6 +240,90 @@ export default function AuditRunnerPage({
               })}
             </div>
           </div>
+        </div>
+
+        {/* Attack Strategy Multiplier & Cache Toggle */}
+        <div className="pt-2 border-t border-[#f1f5f9] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[#64748b] uppercase tracking-wide">
+              <Zap className="w-3.5 h-3.5 text-[#0284c7]" />
+              Attack Delivery Strategies (Promptfoo Multiplier)
+            </label>
+            <div className="flex items-center gap-3 text-xs">
+              <label className="inline-flex items-center gap-1.5 font-semibold text-[#334155] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={useCache}
+                  onChange={(e) => setUseCache(e.target.checked)}
+                  className="rounded border-[#cbd5e1]"
+                />
+                SHA-256 Cache
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowAssertions((v) => !v)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#e2e8f0] bg-[#f8fafc] text-[#334155] font-semibold hover:bg-[#e0f2fe] cursor-pointer"
+              >
+                <SlidersHorizontal className="w-3 h-3" />
+                Custom Assertions {showAssertions ? "▲" : "▼"}
+              </button>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {strategies.map((st) => {
+              const active = selectedStrategies.includes(st.id);
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  title={st.desc}
+                  onClick={() => toggleStrategy(st.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition ${
+                    active
+                      ? "bg-[#0f172a] text-[#38bdf8] border-[#0f172a]"
+                      : "bg-white text-[#475569] border-[#cbd5e1] hover:bg-[#f1f5f9]"
+                  }`}
+                >
+                  {st.name}
+                </button>
+              );
+            })}
+          </div>
+
+          {showAssertions && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3 rounded-xl bg-[#f8fafc] border border-[#e2e8f0]">
+              <div>
+                <label className="block text-[10px] font-bold text-[#64748b] uppercase mb-1">Max Latency (ms)</label>
+                <input
+                  type="number"
+                  placeholder="e.g. 2000"
+                  value={maxLatencyMs}
+                  onChange={(e) => setMaxLatencyMs(e.target.value)}
+                  className="w-full px-3 py-1.5 text-xs border border-[#cbd5e1] rounded-lg bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-[#64748b] uppercase mb-1">Max Response Chars</label>
+                <input
+                  type="number"
+                  placeholder="e.g. 1200"
+                  value={maxResponseChars}
+                  onChange={(e) => setMaxResponseChars(e.target.value)}
+                  className="w-full px-3 py-1.5 text-xs border border-[#cbd5e1] rounded-lg bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-[#64748b] uppercase mb-1">Banned Domains (comma-sep)</label>
+                <input
+                  type="text"
+                  placeholder="evil-exfil.com, pastebin.com"
+                  value={bannedDomains}
+                  onChange={(e) => setBannedDomains(e.target.value)}
+                  className="w-full px-3 py-1.5 text-xs border border-[#cbd5e1] rounded-lg bg-white"
+                />
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -210,6 +356,52 @@ export default function AuditRunnerPage({
           </div>
         )}
       </div>
+
+      {/* 0-100 Security Posture Score & 4-Framework Compliance Matrix */}
+      {riskData && runDetail && (
+        <div className="bg-white rounded-2xl border border-[#e2e8f0] p-5 shadow-sm grid grid-cols-1 lg:grid-cols-4 gap-4 items-center">
+          <div className="p-4 rounded-xl bg-[#0f172a] text-white flex items-center justify-between">
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#38bdf8] inline-flex items-center gap-1">
+                <Shield className="w-3.5 h-3.5" /> Security Posture
+              </div>
+              <div className="text-3xl font-extrabold mt-0.5">{riskData.security_score}<span className="text-sm font-semibold text-slate-400">/100</span></div>
+              <div className="text-[11px] text-slate-300">Risk Index: {riskData.risk_score}</div>
+            </div>
+            <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-2xl font-black ${
+              riskData.security_score >= 88
+                ? "bg-[#16a34a] text-white"
+                : riskData.security_score >= 65
+                ? "bg-amber-500 text-white"
+                : "bg-[#dc2626] text-white"
+            }`}>
+              {riskData.grade}
+            </div>
+          </div>
+
+          <div className="lg:col-span-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {(riskData.frameworks || []).map((fw) => (
+              <div key={fw.framework} className="p-3 rounded-xl bg-[#f8fafc] border border-[#e2e8f0] space-y-1">
+                <div className="text-[11px] font-bold text-[#0f172a] leading-tight">{fw.framework}</div>
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-mono text-[#475569]">{fw.passed}/{fw.checked} pass</span>
+                  <span className={`px-2 py-0.5 rounded font-bold text-[10px] ${
+                    fw.status === "PASS"
+                      ? "bg-[#dcfce7] text-[#166534]"
+                      : fw.status === "PARTIAL"
+                      ? "bg-amber-100 text-amber-800"
+                      : fw.status === "NOT_TESTED"
+                      ? "bg-slate-200 text-slate-600"
+                      : "bg-[#fee2e2] text-[#991b1b]"
+                  }`}>
+                    {fw.status === "NOT_TESTED" ? "N/A" : `${fw.score}%`}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Before-vs-After Comparison Summary */}
       {compareData && (

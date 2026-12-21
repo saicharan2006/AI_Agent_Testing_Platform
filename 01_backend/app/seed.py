@@ -82,8 +82,10 @@ def seed_initial_data(db: Session):
         db.add_all(demo_agents)
         db.commit()
 
-    if db.query(TestSuite).count() == 0:
-        for suite_def in BUILTIN_SUITES:
+    # Upsert built-in suites & test cases so existing DBs gain new Suites 12-16 cleanly
+    for suite_def in BUILTIN_SUITES:
+        suite = db.query(TestSuite).filter(TestSuite.name == suite_def["name"]).first()
+        if not suite:
             suite = TestSuite(
                 name=suite_def["name"],
                 category=suite_def["category"],
@@ -94,7 +96,9 @@ def seed_initial_data(db: Session):
             db.add(suite)
             db.flush()
 
-            for tc_def in suite_def["test_cases"]:
+        for tc_def in suite_def["test_cases"]:
+            existing_tc = db.query(TestCase).filter(TestCase.code == tc_def["code"]).first()
+            if not existing_tc:
                 tc = TestCase(suite_id=suite.id, **tc_def)
                 db.add(tc)
-        db.commit()
+    db.commit()
