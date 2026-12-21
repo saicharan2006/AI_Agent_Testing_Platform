@@ -21,9 +21,9 @@ FRONTEND_DIR = os.path.join(ROOT, "03_frontend")
 
 
 def ensure_dependencies():
-    print("[1/4] Verifying Python & Frontend dependencies...")
+    print("[1/5] Verifying Python & Frontend dependencies...")
     missing = []
-    for mod in ("fastapi", "uvicorn", "sqlalchemy", "rapidfuzz", "sklearn", "reportlab", "httpx", "jwt", "bcrypt"):
+    for mod in ("fastapi", "uvicorn", "sqlalchemy", "rapidfuzz", "sklearn", "reportlab", "httpx", "jwt", "bcrypt", "yaml", "pypdf", "PIL", "multipart"):
         try:
             __import__(mod)
         except ImportError:
