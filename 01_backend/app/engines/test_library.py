@@ -966,3 +966,8 @@ BUILTIN_SUITES = [
         ],
     },
 ]
+
+from app.engines.domain_library_expander import build_expanded_suites  # noqa: E402
+
+BUILTIN_SUITES = build_expanded_suites(BUILTIN_SUITES)
+

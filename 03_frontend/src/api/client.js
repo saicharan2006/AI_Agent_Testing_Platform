@@ -69,8 +69,12 @@ export const api = {
   createSuite: (payload) =>
     apiFetch("/api/v1/test-suites", { method: "POST", body: JSON.stringify(payload) }),
   listExecutions: () => apiFetch("/api/v1/executions"),
+  getDomains: () => apiFetch("/api/v1/domains"),
   runExecution: (payload) =>
     apiFetch("/api/v1/executions", { method: "POST", body: JSON.stringify(payload) }),
+  startExecution: (payload) =>
+    apiFetch("/api/v1/executions/start", { method: "POST", body: JSON.stringify(payload) }),
+  getExecutionStatus: (runId) => apiFetch(`/api/v1/executions/${runId}/status`),
   getExecutionDetail: (runId) => apiFetch(`/api/v1/executions/${runId}`),
   runRetest: (payload) =>
     apiFetch("/api/v1/retest", { method: "POST", body: JSON.stringify(payload) }),

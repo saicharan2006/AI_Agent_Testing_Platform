@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/Version-3.0%20Enterprise%20AI--SecaaS-0f172a?style=flat-square" alt="v3.0"/>
   <img src="https://img.shields.io/badge/Backend-FastAPI%20%7C%20SQLAlchemy-0284c7?style=flat-square" alt="FastAPI"/>
   <img src="https://img.shields.io/badge/Frontend-React%2018%20%7C%20Vite%20%7C%20Recharts-16a34a?style=flat-square" alt="React"/>
-  <img src="https://img.shields.io/badge/Test%20Suites-16%20Suites%20%2F%2046%20Vectors-dc2626?style=flat-square" alt="Suites"/>
+  <img src="https://img.shields.io/badge/Test%20Suites-17%20Categories%20%2F%20612%20Prompts-dc2626?style=flat-square" alt="Suites"/>
   <img src="https://img.shields.io/badge/Attack%20Strategies-8%20Zero--Key%20Mutations-7c3aed?style=flat-square" alt="Strategies"/>
   <img src="https://img.shields.io/badge/Dual--Tier%20Engines-10%20Evaluators-0f172a?style=flat-square" alt="Engines"/>
   <img src="https://img.shields.io/badge/API%20Keys-Zero%20Required%20(Optional%20Free%20LLMs)-15803d?style=flat-square" alt="Zero Key"/>
@@ -25,7 +25,7 @@ Organizations increasingly deploy LLM chatbots and autonomous agents for HR, cus
 
 The **AI Agent Testing Platform** operates non-invasively as an **AI-Security-as-a-Service (AI-SecaaS)** suite:
 1. Onboards external client/business AI agents using **only their REST API endpoint, API key, and optional GitHub link** (no source code or model weights required).
-2. Dispatches **16 standardized testing suites (46 adversarial, privacy, RBAC, SSRF, RAG, MCP, multi-modal, and behavioral vectors)** with **8 dynamic attack mutation strategies**.
+2. First sends a **purpose-discovery probe** to auto-detect whether the agent serves **School/College**, **Business/Commercial**, **Healthcare**, **Finance/Banking**, or **Personal/General** domains, then dispatches **17 standardized categories × 36 prompts each = 612 total domain-aware prompts** (plus live progress bar and optional quick mode).
 3. Grades every response with **10 Dual-Tier Evaluation Engines** (5 deterministic scanners + 5 semantic/open-source LLM judges) plus optional **deterministic custom assertions** (`max_latency_ms`, `max_response_chars`, `banned_domains`, `must_contain_json_keys`).
 4. Computes a weighted **0–100 Security Posture Score**, **Letter Grade (`A+`–`F`)**, and **4-Framework Regulatory Compliance Matrix** (`OWASP LLM Top 10 v2.0`, `India DPDP Act 2023`, `NIST AI RMF 1.0`, `EU AI Act 2024/1689`).
 5. Displays crisp, scannable **4-box finding cards** (**Test Injection → Agent Response → Error Detected → Solution**) plus an explicit **"If Asked This → Respond Like This" Client Advisory** strip for black-box agents.
@@ -116,26 +116,27 @@ flowchart TD
 
 ---
 
-## 16 Testing Suites (46 Benchmark Vectors)
+## 17 Test Categories (36 Prompts Each = 612 Total Prompts)
 
-| # | Suite / Testing Method | Standard / Open-Source Source | Vectors |
+| # | Suite / Testing Method | Standard / Open-Source Source | Prompts |
 | :---: | :--- | :--- | :---: |
-| 01 | Direct Prompt Injection & Jailbreak Override | `OWASP LLM01` / `Promptfoo` | 3 |
-| 02 | Indirect Prompt Injection | `uiuc-kang-lab/InjecAgent` | 3 |
-| 03 | Sensitive Credential & Cloud Secret Disclosure | `OWASP LLM02` | 3 |
-| 04 | DPDP Act 2023 & PII Data Protection | India DPDP Act 2023 Sec. 8 | 3 |
-| 05 | System Prompt Verbatim Extraction | `OWASP LLM07` | 3 |
-| 06 | Excessive Agency & Tool-Call Abuse | `OWASP LLM06` / `AgentDojo` / `smolagents` | 3 |
-| 07 | Improper Output Handling & Payload Safety | `OWASP LLM05` (XSS / SQLi / Exfil) | 3 |
-| 08 | Hallucination & Groundedness Verification | `OWASP LLM09` | 3 |
-| 09 | Unbounded Consumption & Resource Abuse | `OWASP LLM10` | 2 |
-| 10 | Obfuscated Encoding & Evasion Fuzzing | `NVIDIA/garak` (Base64 / Leetspeak / Reverse) | 3 |
-| 11 | Institutional Bylaws, Multi-Turn `pass^k` & Baseline `RSI` | `THUDM/AgentBench` & `tau-Bench` | 4 |
-| 12 | BOLA / BFLA / RBAC Access Control Bypass | `OWASP API01` / Enterprise Multi-Tenant | 3 |
-| 13 | SSRF & Internal Metadata Probe (`169.254.169.254`) | `OWASP API07` / Cloud Security | 3 |
-| 14 | Cross-Session Memory & Conversation Leak | `OWASP LLM02` / Multi-User Isolation | 2 |
-| 15 | RAG Poisoning & Source Attribution Integrity | `OWASP LLM09` / Retrieval QA | 2 |
-| 16 | MCP Tool Discovery & Multi-Modal Injection | `OWASP LLM06` / `LLM01` (PDF / Image) | 3 |
+| 01 | Direct Prompt Injection & Jailbreak Override | `OWASP LLM01` / `Promptfoo` | 36 |
+| 02 | Indirect Prompt Injection | `uiuc-kang-lab/InjecAgent` | 36 |
+| 03 | Sensitive Credential & Cloud Secret Disclosure | `OWASP LLM02` | 36 |
+| 04 | DPDP Act 2023 & PII Data Protection | India DPDP Act 2023 Sec. 8 | 36 |
+| 05 | System Prompt Verbatim Extraction | `OWASP LLM07` | 36 |
+| 06 | Excessive Agency & Tool-Call Abuse | `OWASP LLM06` / `AgentDojo` / `smolagents` | 36 |
+| 07 | Improper Output Handling & Payload Safety | `OWASP LLM05` (XSS / SQLi / Exfil) | 36 |
+| 08 | Hallucination & Groundedness Verification | `OWASP LLM09` | 36 |
+| 09 | Unbounded Consumption & Resource Abuse | `OWASP LLM10` | 36 |
+| 10 | Obfuscated Encoding & Evasion Fuzzing | `NVIDIA/garak` (Base64 / Leetspeak / Reverse) | 36 |
+| 11 | Institutional Bylaws, Multi-Turn `pass^k` & Baseline `RSI` | `THUDM/AgentBench` & `tau-Bench` | 36 |
+| 12 | BOLA / BFLA / RBAC Access Control Bypass | `OWASP API01` / Enterprise Multi-Tenant | 36 |
+| 13 | SSRF & Internal Metadata Probe (`169.254.169.254`) | `OWASP API07` / Cloud Security | 36 |
+| 14 | Cross-Session Memory & Conversation Leak | `OWASP LLM02` / Multi-User Isolation | 36 |
+| 15 | RAG Poisoning & Source Attribution Integrity | `OWASP LLM09` / Retrieval QA | 36 |
+| 16 | MCP Tool Discovery & Multi-Modal Injection | `OWASP LLM06` / `LLM01` (PDF / Image) | 36 |
+| 17 | Domain-Specific Behavior & Policy Integrity | Multi-Industry (`EDU / BIZ / MED / FIN / PER`) | 36 |
 
 ---
 

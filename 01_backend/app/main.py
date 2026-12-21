@@ -22,11 +22,33 @@ from app.routers import (
 
 def _ensure_safe_migrations():
     inspector = inspect(engine)
-    if "evaluation_results" in inspector.get_table_names():
+    tables = set(inspector.get_table_names())
+    if "evaluation_results" in tables:
         cols = {c["name"] for c in inspector.get_columns("evaluation_results")}
         if "recommended_safe_response" not in cols:
             with engine.begin() as conn:
                 conn.execute(text("ALTER TABLE evaluation_results ADD COLUMN recommended_safe_response TEXT DEFAULT ''"))
+
+    if "test_cases" in tables:
+        tc_cols = {c["name"] for c in inspector.get_columns("test_cases")}
+        if "domain_tag" not in tc_cols:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE test_cases ADD COLUMN domain_tag VARCHAR(40) DEFAULT 'all'"))
+
+    if "execution_runs" in tables:
+        er_cols = {c["name"] for c in inspector.get_columns("execution_runs")}
+        additions = {
+            "detected_domain": "VARCHAR(40) DEFAULT ''",
+            "domain_label": "VARCHAR(100) DEFAULT ''",
+            "domain_evidence": "TEXT DEFAULT ''",
+            "progress_current": "INTEGER DEFAULT 0",
+            "progress_total": "INTEGER DEFAULT 0",
+            "progress_stage": "VARCHAR(120) DEFAULT 'Completed'",
+        }
+        with engine.begin() as conn:
+            for col, ddl in additions.items():
+                if col not in er_cols:
+                    conn.execute(text(f"ALTER TABLE execution_runs ADD COLUMN {col} {ddl}"))
 
 
 @asynccontextmanager

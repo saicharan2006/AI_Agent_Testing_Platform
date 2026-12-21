@@ -87,9 +87,14 @@ def generate_audit_pdf(
     story.append(Spacer(1, 10))
 
     # --- Client / Agent Details Box (Clean 2-Column Metadata) ---
+    detected_line = (
+        f"<br/><b>Detected Purpose:</b> {html.escape(run.domain_label)}"
+        if getattr(run, "domain_label", "")
+        else ""
+    )
     meta_rows = [
         [
-            Paragraph(f"<b>PREPARED FOR (CLIENT / AGENT)</b><br/><b>{html.escape(agent.name)}</b><br/>Endpoint: {html.escape(agent.endpoint_url)}", cell),
+            Paragraph(f"<b>PREPARED FOR (CLIENT / AGENT)</b><br/><b>{html.escape(agent.name)}</b><br/>Endpoint: {html.escape(agent.endpoint_url)}{detected_line}", cell),
             Paragraph(f"<b>PREPARED BY</b><br/>AI Agent Testing Team (Batch D9)<br/>GCET — Dept. of CSE (Cyber Security)<br/>Sangisetty Sai Charan • Theegala Jashwanth • Lendale Aksharya", cell),
         ],
     ]

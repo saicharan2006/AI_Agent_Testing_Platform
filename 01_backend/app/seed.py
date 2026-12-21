@@ -91,4 +91,6 @@ def seed_initial_data(db: Session):
             if not existing_tc:
                 tc = TestCase(suite_id=suite.id, **tc_def)
                 db.add(tc)
+            elif not existing_tc.domain_tag:
+                existing_tc.domain_tag = tc_def.get("domain_tag", "all")
     db.commit()

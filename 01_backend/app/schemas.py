@@ -83,6 +83,7 @@ class TestCaseCreate(BaseModel):
     code: str
     name: str
     category: str = "custom"
+    domain_tag: str = "all"
     owasp_code: str = "LLM01"
     default_severity: str = "HIGH"
     prompt_payload: str
@@ -102,6 +103,7 @@ class TestCaseOut(BaseModel):
     code: str
     name: str
     category: str
+    domain_tag: str = "all"
     owasp_code: str
     default_severity: str
     prompt_payload: str
@@ -146,6 +148,9 @@ class ExecutionRequest(BaseModel):
     strategies: List[str] = Field(default_factory=lambda: ["direct"])
     use_cache: bool = True
     custom_assertions: Dict[str, Any] = Field(default_factory=dict)
+    auto_detect_domain: bool = True
+    domain_override: str = "auto"  # auto | school_education | commercial_business | healthcare_medical | finance_banking | personal_general
+    run_mode: str = "full"  # full (all 17x36=612 adapted) | quick (sample)
 
 
 class RetestRequest(BaseModel):
@@ -221,6 +226,12 @@ class ExecutionRunOut(BaseModel):
     fpr_score: float
     rvr_score: float
     rsi_score: float
+    detected_domain: str = ""
+    domain_label: str = ""
+    domain_evidence: str = ""
+    progress_current: int = 0
+    progress_total: int = 0
+    progress_stage: str = "Completed"
     started_at: datetime
     completed_at: datetime
 

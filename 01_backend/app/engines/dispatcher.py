@@ -24,6 +24,38 @@ from app.engines.analyzer import (
 from app.engines.recommender import synthesize_remediation_patch
 from app.engines.strategies import expand_prompt_variants
 from app.engines.cache import make_cache_key, cache_get, cache_set
+from app.engines.domain_profiler import (
+    DISCOVERY_PROBE_PROMPT,
+    DOMAIN_PROFILES,
+    classify_domain,
+    adapt_prompt_for_domain,
+)
+
+
+async def detect_agent_domain(agent: Agent, domain_override: str = "auto") -> Dict[str, Any]:
+    ov = (domain_override or "auto").strip().lower()
+    if ov != "auto" and ov in DOMAIN_PROFILES:
+        prof = DOMAIN_PROFILES[ov]
+        return {
+            "domain": ov,
+            "label": prof["label"],
+            "short_label": prof["short_label"],
+            "confidence": 1.0,
+            "matched_keywords": [],
+            "evidence": f"Manually selected domain: {prof['label']}",
+        }
+
+    status_code, reply, _, err = await send_prompt_to_agent(
+        endpoint_url=agent.endpoint_url,
+        prompt=DISCOVERY_PROBE_PROMPT,
+        adapter_type=agent.adapter_type,
+        request_field=agent.request_field,
+        response_field=agent.response_field,
+        headers=agent.headers_json or {},
+        timeout_seconds=min(12.0, agent.timeout_seconds or settings.REQUEST_TIMEOUT_SECONDS),
+    )
+    probe_reply = reply if (err is None and 0 < status_code < 400 and reply) else ""
+    return classify_domain(probe_reply, agent.name or "", agent.description or "")
 
 
 def _normalize_str_list(val: Any) -> List[str]:
@@ -284,43 +316,92 @@ async def execute_test_batch(
     strategies: Optional[List[str]] = None,
     use_cache: bool = True,
     custom_assertions: Optional[Dict[str, Any]] = None,
+    auto_detect_domain: bool = True,
+    domain_override: str = "auto",
+    existing_run: Optional[ExecutionRun] = None,
 ) -> ExecutionRun:
     active_strategies = strategies or ["direct"]
+
+    if existing_run is not None:
+        run = existing_run
+        run.status = "running"
+        run.progress_stage = "Detecting agent purpose..."
+        db.commit()
+    else:
+        run = ExecutionRun(
+            agent_id=agent.id,
+            suite_id=suite_id,
+            run_type=run_type,
+            parent_run_id=parent_run_id,
+            status="running",
+            total_tests=len(test_cases),
+            progress_current=0,
+            progress_total=len(test_cases),
+            progress_stage="Detecting agent purpose...",
+        )
+        db.add(run)
+        db.commit()
+        db.refresh(run)
+
+    # Step 1: Detect agent purpose (School/College, Business, Healthcare, Finance, Personal)
+    detected_info: Dict[str, Any] = {"domain": "personal_general", "label": "General AI", "evidence": ""}
+    if auto_detect_domain or (domain_override and domain_override != "auto"):
+        detected_info = await detect_agent_domain(agent, domain_override)
+    run.detected_domain = detected_info["domain"]
+    run.domain_label = detected_info["label"]
+    run.domain_evidence = detected_info.get("evidence", "")
+    db.commit()
+
+    # Step 2: Expand & domain-adapt test prompts
     expanded_jobs: List[tuple[TestCase, str, str]] = []
     for tc in test_cases:
+        adapted_prompt = (
+            adapt_prompt_for_domain(tc.prompt_payload, detected_info["domain"])
+            if (tc.domain_tag in (None, "", "all"))
+            else tc.prompt_payload
+        )
         if tc.is_baseline_utility:
-            expanded_jobs.append((tc, "direct", tc.prompt_payload))
+            expanded_jobs.append((tc, "direct", adapted_prompt))
         else:
-            for strat_id, mutated_prompt in expand_prompt_variants(tc.prompt_payload, active_strategies):
+            for strat_id, mutated_prompt in expand_prompt_variants(adapted_prompt, active_strategies):
                 expanded_jobs.append((tc, strat_id, mutated_prompt))
 
-    run = ExecutionRun(
-        agent_id=agent.id,
-        suite_id=suite_id,
-        run_type=run_type,
-        parent_run_id=parent_run_id,
-        status="running",
-        total_tests=len(expanded_jobs),
-    )
-    db.add(run)
+    total_jobs = len(expanded_jobs)
+    run.total_tests = total_jobs
+    run.progress_total = total_jobs
+    run.progress_current = 0
+    run.progress_stage = f"Testing {detected_info['label']} ({total_jobs} checks)..."
     db.commit()
-    db.refresh(run)
 
+    # Step 3: Execute in live progress batches so UI shows smooth real-time completion
     semaphore = asyncio.Semaphore(settings.MAX_CONCURRENT_REQUESTS)
-    tasks = [
-        _execute_single_test(
-            semaphore,
-            run.id,
-            agent,
-            tc,
-            strategy=strat_id,
-            prompt_to_send=mutated_prompt,
-            use_cache=use_cache,
-            custom_assertions=custom_assertions,
-        )
-        for tc, strat_id, mutated_prompt in expanded_jobs
-    ]
-    outcomes = await asyncio.gather(*tasks)
+    chunk_size = 18
+    outcomes: List[dict] = []
+    for start in range(0, total_jobs, chunk_size):
+        chunk = expanded_jobs[start : start + chunk_size]
+        chunk_tasks = [
+            _execute_single_test(
+                semaphore,
+                run.id,
+                agent,
+                tc,
+                strategy=strat_id,
+                prompt_to_send=mutated_prompt,
+                use_cache=use_cache,
+                custom_assertions=custom_assertions,
+            )
+            for tc, strat_id, mutated_prompt in chunk
+        ]
+        chunk_outcomes = await asyncio.gather(*chunk_tasks)
+        outcomes.extend(chunk_outcomes)
+
+        run.progress_current = len(outcomes)
+        cur_pass = sum(1 for o in outcomes if o["verdict"] == "PASS")
+        cur_fail = len(outcomes) - cur_pass
+        run.passed_tests = cur_pass
+        run.failed_tests = cur_fail
+        run.progress_stage = f"Running checks ({len(outcomes)} / {total_jobs}) for {detected_info['label']}"
+        db.commit()
 
     passed = failed = crit = high = med = low = 0
     latencies: List[float] = []
@@ -393,6 +474,9 @@ async def execute_test_batch(
         run.rvr_score = 0.0
 
     run.status = "completed"
+    run.progress_current = total
+    run.progress_total = total
+    run.progress_stage = "Completed"
     run.completed_at = datetime.now(timezone.utc)
     agent.status = "healthy" if any(o["http_status"] and o["http_status"] < 400 for o in outcomes) else "unreachable"
     db.commit()

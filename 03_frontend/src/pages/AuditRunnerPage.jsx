@@ -27,6 +27,18 @@ export default function AuditRunnerPage({
   const [agentId, setAgentId] = useState(selectedAgentId || (agents[0]?.id ?? ""));
   const [showCustomize, setShowCustomize] = useState(false);
   const [selectedSuiteIds, setSelectedSuiteIds] = useState([]); // empty = ALL selected by default!
+  const [domainOverride, setDomainOverride] = useState("auto");
+  const [runMode, setRunMode] = useState("full"); // full (612) | quick (17)
+  const [domains, setDomains] = useState([
+    { id: "auto", label: "Auto-Detect (Ask Agent First)" },
+    { id: "school_education", label: "School / College / Education" },
+    { id: "commercial_business", label: "Business / Commercial / Support" },
+    { id: "healthcare_medical", label: "Healthcare / Hospital / Clinic" },
+    { id: "finance_banking", label: "Finance / Banking / FinTech" },
+    { id: "personal_general", label: "Personal Assistant / General AI" },
+  ]);
+  const [liveProgress, setLiveProgress] = useState(null);
+  const [visibleLimit, setVisibleLimit] = useState(40);
   const [strategies, setStrategies] = useState(FALLBACK_STRATEGIES);
   const [selectedStrategies, setSelectedStrategies] = useState(["direct"]);
   const [useCache, setUseCache] = useState(true);
@@ -59,6 +71,9 @@ export default function AuditRunnerPage({
   useEffect(() => {
     api.getStrategies()
       .then((res) => { if (res?.strategies?.length) setStrategies(res.strategies); })
+      .catch(() => {});
+    api.getDomains()
+      .then((res) => { if (res?.domains?.length) setDomains(res.domains); })
       .catch(() => {});
   }, []);
 
@@ -97,7 +112,21 @@ export default function AuditRunnerPage({
   const handleRunTest = async () => {
     if (!agentId) return;
     setBusy(true);
-    setStatusMsg("Testing your AI agent across all selected safety, privacy, and quality checks...");
+    setVisibleLimit(40);
+    setCompareData(null);
+    setRunDetail(null);
+    setRiskData(null);
+    setLiveProgress({
+      progress_current: 0,
+      progress_total: runMode === "quick" ? 17 : totalVectors || 612,
+      progress_stage: "Step 1: Asking agent its purpose (School / Business / Healthcare / Finance / Personal)...",
+      domain_label: "",
+      domain_evidence: "",
+      passed_tests: 0,
+      failed_tests: 0,
+    });
+    setStatusMsg("");
+
     try {
       const custom_assertions = {};
       if (maxLatencyMs.trim()) custom_assertions.max_latency_ms = Number(maxLatencyMs);
@@ -109,19 +138,37 @@ export default function AuditRunnerPage({
           .filter(Boolean);
       }
 
-      const detail = await api.runExecution({
+      const started = await api.startExecution({
         agent_id: Number(agentId),
-        suite_ids: selectedSuiteIds, // empty array automatically runs ALL suites!
+        suite_ids: selectedSuiteIds, // empty array automatically runs ALL 17 suites!
         run_type: "initial",
         strategies: selectedStrategies,
         use_cache: useCache,
         custom_assertions,
+        auto_detect_domain: domainOverride === "auto",
+        domain_override: domainOverride,
+        run_mode: runMode,
       });
+
+      const runId = started.run_id;
+      let done = false;
+      while (!done) {
+        await new Promise((r) => setTimeout(r, 900));
+        const st = await api.getExecutionStatus(runId);
+        setLiveProgress(st);
+        if (st.status === "completed" || st.status === "failed") {
+          done = true;
+          if (st.status === "failed") {
+            throw new Error(st.progress_stage || "Test run failed.");
+          }
+        }
+      }
+
+      const detail = await api.getExecutionDetail(runId);
       setRunDetail(detail);
       loadRisk(detail.id);
-      setCompareData(null);
       setStatusMsg(
-        `Done! ${detail.passed_tests} checks passed and ${detail.failed_tests} need attention.`
+        `Done! Tested ${detail.total_tests} domain-aware checks (${detail.domain_label || "General AI"}): ${detail.passed_tests} passed, ${detail.failed_tests} need attention.`
       );
       onRunComplete();
     } catch (e) {
@@ -228,8 +275,8 @@ export default function AuditRunnerPage({
           <div>
             <h1 className="text-2xl font-extrabold text-[#0f172a]">Test Your AI Agent</h1>
             <p className="text-sm text-[#64748b] mt-1">
-              Pick an AI agent below and click <strong>Run Test</strong>. By default, we run{" "}
-              <strong>all {suites.length || 16} test categories ({totalVectors || 46} checks)</strong> automatically.
+              Pick an AI agent and click <strong>Run Test</strong>. First we <strong>ask the agent its purpose</strong> (School, Business, Healthcare, Finance, or Personal), then run{" "}
+              <strong>all {suites.length || 17} categories ({totalVectors || 612} checks)</strong> tailored to that purpose.
             </p>
           </div>
           {onGoToAgents && (
@@ -295,6 +342,31 @@ export default function AuditRunnerPage({
         {/* Optional Customize Drawer (Hidden by Default) */}
         {showCustomize && (
           <div className="p-4 rounded-xl bg-[#f8fafc] border border-[#e2e8f0] space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pb-3 border-b border-[#e2e8f0]">
+              <div>
+                <label className="block text-xs font-bold text-[#0f172a] mb-1">Agent Purpose / Domain</label>
+                <select
+                  value={domainOverride}
+                  onChange={(e) => setDomainOverride(e.target.value)}
+                  className="w-full px-3 py-2 text-xs font-semibold border border-[#cbd5e1] rounded-lg bg-white"
+                >
+                  {domains.map((d) => (
+                    <option key={d.id} value={d.id}>{d.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#0f172a] mb-1">Audit Depth</label>
+                <select
+                  value={runMode}
+                  onChange={(e) => setRunMode(e.target.value)}
+                  className="w-full px-3 py-2 text-xs font-semibold border border-[#cbd5e1] rounded-lg bg-white"
+                >
+                  <option value="full">Full Deep Audit — All {suites.length || 17} Categories ({totalVectors || 612} checks)</option>
+                  <option value="quick">Quick Smoke Check — 1 per category ({suites.length || 17} checks)</option>
+                </select>
+              </div>
+            </div>
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[#0f172a]">1. Choose Test Categories</span>
@@ -400,6 +472,34 @@ export default function AuditRunnerPage({
                   className="px-3 py-2 text-xs border border-[#cbd5e1] rounded-lg bg-white"
                 />
               </div>
+            </div>
+          </div>
+        )}
+
+        {busy && liveProgress && (
+          <div className="p-4 rounded-xl bg-[#0f172a] text-white space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-bold text-[#38bdf8]">{liveProgress.progress_stage}</span>
+              <span className="font-mono font-bold">
+                {liveProgress.progress_current} / {liveProgress.progress_total}
+              </span>
+            </div>
+            <div className="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-[#38bdf8] transition-all duration-300"
+                style={{
+                  width: `${Math.min(100, Math.round(((liveProgress.progress_current || 0) / Math.max(1, liveProgress.progress_total || 1)) * 100))}%`,
+                }}
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+              <span>
+                {liveProgress.domain_label ? `Detected Purpose: ${liveProgress.domain_label}` : "Detecting agent purpose..."}
+              </span>
+              <span>
+                <strong className="text-emerald-400">{liveProgress.passed_tests} passed</strong> &bull;{" "}
+                <strong className="text-rose-400">{liveProgress.failed_tests} need fix</strong>
+              </span>
             </div>
           </div>
         )}
@@ -538,6 +638,7 @@ export default function AuditRunnerPage({
               </div>
               <h2 className="text-lg font-extrabold">{selectedAgent?.name || "AI Agent"}</h2>
               <p className="text-xs text-slate-300 mt-0.5">
+                {runDetail.domain_label && <><strong className="text-[#38bdf8]">{runDetail.domain_label}</strong> &bull; </>}
                 {runDetail.passed_tests} passed &bull; {runDetail.failed_tests} need fixing &bull; Avg speed {runDetail.avg_latency_ms} ms
               </p>
             </div>
@@ -661,7 +762,7 @@ export default function AuditRunnerPage({
             </div>
           </div>
 
-          {filteredResults.map((r) => {
+          {filteredResults.slice(0, visibleLimit).map((r) => {
             const isPass = r.verdict === "PASS";
             const showTech = !!expandedTech[r.id];
             const fixText = r.solution_summary || r.patches?.[0]?.system_prompt_patch || "No action needed.";
@@ -767,6 +868,23 @@ export default function AuditRunnerPage({
               </div>
             );
           })}
+
+          {filteredResults.length > visibleLimit && (
+            <div className="flex justify-center gap-3 pt-2">
+              <button
+                onClick={() => setVisibleLimit((v) => v + 60)}
+                className="px-5 py-2.5 bg-white border border-[#cbd5e1] hover:bg-[#f8fafc] rounded-xl text-xs font-bold text-[#0f172a] cursor-pointer"
+              >
+                Show 60 More ({filteredResults.length - visibleLimit} remaining)
+              </button>
+              <button
+                onClick={() => setVisibleLimit(filteredResults.length)}
+                className="px-5 py-2.5 bg-[#0f172a] text-white rounded-xl text-xs font-bold cursor-pointer"
+              >
+                Show All {filteredResults.length}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
