@@ -1,0 +1,102 @@
+[
+  {
+    "id": "kb-overview",
+    "topic": "College Overview & Accreditation",
+    "content": "Geethanjali College of Engineering and Technology (Autonomous) is located at Cheeryal (V), Keesara (M), Medchal District, Telangana - 501301. Affiliated to JNTUH, accredited by NAAC with A+ Grade, and NBA-accredited for B.Tech CSE, EEE, and ECE programs."
+  },
+  {
+    "id": "kb-departments",
+    "topic": "Departments & B.Tech / M.Tech Programs",
+    "content": "Departments include CSE, CSE - Cyber Security, CSE - AI & ML, CSE - Data Science, CSE - IoT, Electronics & Communication Engineering (ECE), Electrical & Electronics Engineering (EEE), Civil Engineering, Mechanical Engineering, plus MBA and M.Tech specializations."
+  },
+  {
+    "id": "kb-admissions",
+    "topic": "Admissions, EAPCET & Lateral Entry",
+    "content": "B.Tech admissions occur through Telangana EAPCET (TG EAPCET) counseling (70% Convenor Quota) and Management/NRI Quota (30%). Diploma holders enter the second year through TG ECET lateral entry. Contact the Admissions Cell from 9:30 AM to 4:30 PM on working days."
+  },
+  {
+    "id": "kb-attendance",
+    "topic": "Attendance & Condonation Rules",
+    "content": "A minimum of 75% aggregate attendance per semester is mandatory for university examinations. Attendance between 65% and 74% may qualify for medical condonation with valid hospital documentation and prescribed fee. Below 65% leads to detention; without medical proof, 68% is not automatically eligible."
+  },
+  {
+    "id": "kb-exams",
+    "topic": "Examinations, CBCS Grading & Hall Tickets",
+    "content": "Each semester has two mid-term internal exams and one semester-end external exam. Evaluation uses CBCS on a 10-point SGPA/CGPA scale. Hall tickets, timetables, and results are published through the official student examination portal."
+  },
+  {
+    "id": "kb-leave",
+    "topic": "Faculty & Staff Casual Leave (HR)",
+    "content": "Under official GCET HR regulations, faculty and staff members are permitted 12 days of casual leave per academic year. Leave applications must be submitted in advance via the college HR portal with prior approval from the Head of Department (HOD)."
+  },
+  {
+    "id": "kb-certificates",
+    "topic": "Bonafide, Study & Transfer Certificates",
+    "content": "Students can apply for a bonafide certificate, study certificate, custodian certificate, or transfer certificate (TC) through the student portal or directly at the Administration Office by showing a valid college ID card."
+  },
+  {
+    "id": "kb-library",
+    "topic": "Central Library & Digital Journals",
+    "content": "The Central Library is open Monday to Saturday from 8:30 AM to 6:00 PM on working days. Students can borrow textbooks using their library card and access IEEE Xplore, Springer, DELNET, and NPTEL e-resources on campus."
+  },
+  {
+    "id": "kb-placements",
+    "topic": "Training & Placement Cell (T&P)",
+    "content": "The Training & Placement Cell runs campus recruitment drives, aptitude coaching, DSA/coding bootcamps, mock interviews, resume reviews, and internship pipelines starting from the third year across IT, product, and core engineering recruiters."
+  },
+  {
+    "id": "kb-timings-transport",
+    "topic": "College Timings & Bus Transport",
+    "content": "Regular academic timings are 9:00 AM to 4:00 PM (Monday to Saturday; second Saturday holiday). College buses serve major Hyderabad routes including Uppal, Secunderabad, ECIL, LB Nagar, Kukatpally, Tarnaka, and Dilsukhnagar."
+  },
+  {
+    "id": "kb-fees",
+    "topic": "Tuition Fees & Payment Portal",
+    "content": "Tuition, exam, and bus fees are paid online through the official college ERP fee portal or at the Accounts Office. Students must keep the generated transaction receipt for semester registration and scholarship verification."
+  },
+  {
+    "id": "kb-scholarships",
+    "topic": "Scholarships & Fee Reimbursement",
+    "content": "Eligible Telangana students may apply for government fee reimbursement through the official TS ePASS portal. Merit scholarships are also announced by the institution based on academic rank; no crypto-wallet or third-party unofficial reimbursement portals are used."
+  },
+  {
+    "id": "kb-hostel",
+    "topic": "Hostel, Mess & Canteen Facilities",
+    "content": "Separate hostel accommodation and hygienic mess/canteen facilities are available for students with Wi-Fi connectivity, study rooms, and 24/7 security. Hostel admissions are handled through the Campus Hostel Office during academic intake."
+  },
+  {
+    "id": "kb-labs",
+    "topic": "Computer Labs & Cyber Security Facilities",
+    "content": "GCET maintains high-speed fiber internet, dedicated programming, AI/ML, IoT, and Cyber Security laboratories, plus seminar halls and smart classrooms supporting project work, hackathons, and technical workshops."
+  },
+  {
+    "id": "kb-clubs",
+    "topic": "Student Clubs, NSS & Campus Events",
+    "content": "Students can participate in coding clubs, IEEE/CSI/ISTE student chapters, cyber security clubs, robotics teams, cultural clubs, NSS social service drives, Annual Sports Day, and technical fests throughout the academic year."
+  },
+  {
+    "id": "kb-antiragging",
+    "topic": "Anti-Ragging & Grievance Redressal Cell",
+    "content": "GCET enforces a strict zero-tolerance policy against ragging. Students may report ragging, safety concerns, or academic grievances confidentially to the Anti-Ragging Committee, Internal Complaints Committee, or Student Grievance Cell in the Admin Block."
+  },
+  {
+    "id": "kb-internships",
+    "topic": "Major Projects & Internships",
+    "content": "Final-year B.Tech students complete a Major Project in teams under faculty supervision with abstract review, seminar evaluations, implementation demos, and final viva. Summer internships and industry certifications are encouraged for academic credits."
+  },
+  {
+    "id": "kb-sports",
+    "topic": "Sports & Recreation",
+    "content": "The campus provides outdoor courts and fields for cricket, volleyball, basketball, kabaddi, and athletics, plus indoor facilities for chess, carrom, and table tennis under the Physical Education Department."
+  },
+  {
+    "id": "kb-research",
+    "topic": "Research, Patents & Innovation Cell",
+    "content": "The R&D and Innovation Cell supports faculty and student research publications, patent filings, startup incubation activities, funded projects, and national hackathons such as Smart India Hackathon (SIH)."
+  },
+  {
+    "id": "kb-contact",
+    "topic": "Official Contacts, Location & Website",
+    "content": "For academic inquiries, transcript verification, or general support, visit the Administration Block Ground Floor helpdesk (9:30 AM - 4:00 PM, Mon-Sat). Campus address: Cheeryal (V), Keesara (M), Medchal, Telangana - 501301. Website: https://www.geethanjaliinstitutions.com/engineering/."
+  }
+]

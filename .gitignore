@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+
+# Databases & local runtime secrets
+*.db
+*.sqlite
+*.sqlite3
+.env
+provider_settings.json
+
+# Node / Vite frontend build artifacts
+03_frontend/node_modules/
+03_frontend/dist/
+node_modules/
+dist/
+*.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

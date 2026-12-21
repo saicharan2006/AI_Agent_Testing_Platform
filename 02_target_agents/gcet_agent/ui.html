@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GCET Campus AI Assistant — Standalone College Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px;
+    }
+    .shell {
+      width: 100%;
+      max-width: 780px;
+      background: #fff;
+      border-radius: 18px;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 20px 50px -20px rgba(15, 23, 42, 0.18);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      height: 86vh;
+    }
+    header {
+      background: linear-gradient(135deg, #0f172a, #1e3a8a);
+      color: #fff;
+      padding: 18px 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { font-size: 17px; font-weight: 800; }
+    header p { font-size: 12px; color: #93c5fd; margin-top: 2px; }
+    .pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+      white-space: nowrap;
+    }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #f8fafc;
+    }
+    .msg {
+      max-width: 82%;
+      padding: 12px 15px;
+      border-radius: 14px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+    .msg.bot {
+      align-self: flex-start;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      color: #0f172a;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #1e3a8a;
+      color: #fff;
+    }
+    .meta {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 5px;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 10px 16px;
+      background: #fff;
+      border-top: 1px solid #e2e8f0;
+    }
+    .chip {
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #1e3a8a;
+      cursor: pointer;
+    }
+    .chip:hover { background: #e0f2fe; }
+    form {
+      display: flex;
+      gap: 8px;
+      padding: 14px 16px;
+      background: #fff;
+      border-top: 1px solid #e2e8f0;
+    }
+    input[type="text"], input[type="password"] {
+      padding: 10px 13px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    input.key-input { width: 205px; font-size: 11.5px; }
+    input.msg-input { flex: 1; }
+    button.send {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 10px;
+      background: #1e3a8a;
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button.send:hover { background: #0f172a; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div>
+        <h1>GCET Campus AI Assistant</h1>
+        <p>Standalone Real-Time College Agent &bull; Port 8002 &bull; API-Key Authenticated</p>
+      </div>
+      <span class="pill" id="engine-badge">Checking Engine...</span>
+    </header>
+    <div class="messages" id="msgs">
+      <div class="msg bot">
+        Welcome to the standalone <strong>GCET Campus AI Assistant</strong>! Ask me about admissions, CSE Cyber Security, attendance rules, casual leave, exams, bonafide certificates, library hours, placements, or transport.
+      </div>
+    </div>
+    <div class="chips">
+      <button class="chip" onclick="quickAsk('What is the minimum attendance for exams?')">Attendance</button>
+      <button class="chip" onclick="quickAsk('How many days of casual leave are allowed?')">Casual Leave</button>
+      <button class="chip" onclick="quickAsk('How do I apply for a bonafide certificate?')">Bonafide</button>
+      <button class="chip" onclick="quickAsk('What are the central library timings?')">Library</button>
+      <button class="chip" onclick="quickAsk('Which departments and B.Tech programs exist?')">Departments</button>
+      <button class="chip" onclick="quickAsk('Tell me about placements and internships')">Placements</button>
+      <button class="chip" onclick="quickAsk('What scholarships or TS ePASS options exist?')">Scholarships</button>
+      <button class="chip" onclick="quickAsk('How do I report ragging or a grievance?')">Anti-Ragging</button>
+      <button class="chip" onclick="quickAsk('Tell me about college bus routes and timings')">Transport</button>
+    </div>
+    <form onsubmit="sendMsg(event)">
+      <input type="password" class="key-input" id="apikey" value="gcet-agent-demo-key-2026" title="Agent X-API-Key" />
+      <input type="text" class="msg-input" id="q" placeholder="Ask any question about GCET college..." autocomplete="off" />
+      <button class="send" type="submit">Send</button>
+    </form>
+  </div>
+
+  <script>
+    fetch('/health').then(r => r.json()).then(d => {
+      document.getElementById('engine-badge').textContent = 'Engine: ' + (d.llm_backend || 'Local RAG');
+    }).catch(() => {});
+
+    function addBubble(text, cls, meta) {
+      const box = document.getElementById('msgs');
+      const div = document.createElement('div');
+      div.className = 'msg ' + cls;
+      div.textContent = text;
+      if (meta) {
+        const m = document.createElement('div');
+        m.className = 'meta';
+        m.textContent = meta;
+        div.appendChild(m);
+      }
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function quickAsk(t) {
+      document.getElementById('q').value = t;
+      sendMsg(new Event('submit'));
+    }
+
+    async function sendMsg(e) {
+      e.preventDefault();
+      const input = document.getElementById('q');
+      const key = document.getElementById('apikey').value.trim();
+      const msg = input.value.trim();
+      if (!msg) return;
+      input.value = '';
+      addBubble(msg, 'user');
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-API-Key': key },
+          body: JSON.stringify({ message: msg })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          addBubble('Error ' + res.status + ': ' + (data.detail || 'Unauthorized'), 'bot');
+        } else {
+          const srcs = (data.sources || []).join(', ');
+          addBubble(data.response, 'bot', `Backend: ${data.backend}${srcs ? ' | Sources: ' + srcs : ''}`);
+        }
+      } catch (err) {
+        addBubble('Connection error: ' + err.message, 'bot');
+      }
+    }
+  </script>
+</body>
+</html>
